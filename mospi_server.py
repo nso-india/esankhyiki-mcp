@@ -504,6 +504,7 @@ def get_indicators(
     result["next_step"] = "get_metadata(dataset, indicator_code) to retrieve valid filter values."
     result["related_datasets"] = (
         "Datasets with overlapping coverage: "
+        "EC (Economic Census of businesses) vs IRRIGATION (Minor Irrigation Census of irrigation schemes). "
         "IIP (production index, growth rates) vs ASI (factory financials: capital, wages, GVA). "
         "IIP (industrial production) vs ISP (services production). "
         "CPI (consumer inflation) vs WPI (wholesale inflation)."
@@ -1039,9 +1040,18 @@ def get_metadata(
             result["next_step"] = _next
             result["parameter_notes"] = (
                 "IRRIGATION has no survey_code. year is YYYY-YY (only 2017-18). "
-                "state_code 1-34 (34 = All India). "
+                "state_code 1-34 (34 = All India); pass comma-separated state_code for several states. "
                 "type_code/sub_type_code apply to indicator 1, sub_indicator_code to indicator 2, "
-                "type_code/season_code to indicator 3."
+                "type_code/season_code to indicator 3. "
+                "season_code 1 = Kharif (monsoon crop season), 2 = Rabi (winter crop season), "
+                "3 = Perennial, 4 = Others, 5 = Total (already includes 1-4, never add it to the other seasons). "
+                "type_code 1 = Ground Water (dugwell, shallow/medium/deep tubewell), "
+                "2 = Surface Water (flow schemes and lift schemes), 3 = Grand Total. "
+                "Surface flow schemes include storage tanks, reservoirs, small ponds (bundhis) "
+                "and stream/river diversions. Only indicator 1 splits flow vs lift (sub_type_code 5 and 6); "
+                "indicator 3 reports Surface Water as a whole. "
+                "Units: indicator 1 is number of schemes; indicators 2 and 3 are in hectares. "
+                "When adding values across states or seasons, list each value and add them carefully."
             )
             return _check_empty_metadata(result, dataset, indicator_code=indicator_code)
 
@@ -1451,10 +1461,10 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "EC": {
                 "name": "Economic Census",
-                "description": "3 indicators (EC6, EC5, EC4) providing district-wise establishment and worker counts from India's Economic Censuses. EC6 (2013-14): 36 States/UTs, 24 activity sectors. EC5 (2005): 35 States/UTs, 313 NIC-based activity codes. EC4 (1998): 35 States/UTs, 18 activity sectors. Filters: state, activity type, nature of operation, source of finance, ownership type.",
+                "description": "3 indicators (EC6, EC5, EC4) providing district-wise establishment and worker counts from India's Economic Censuses. EC6 (2013-14): 36 States/UTs, 24 activity sectors. EC5 (2005): 35 States/UTs, 313 NIC-based activity codes. EC4 (1998): 35 States/UTs, 18 activity sectors. Filters: state, activity type, nature of operation, source of finance, ownership type. Not for irrigation, canals, wells or land watered by crop season; use IRRIGATION for the minor irrigation census.",
                 "use_for": "Establishments, enterprises, economic census, district-wise business count, workers, employment by sector, ownership"
             },
-            "UDISE": {
+            "UDISE": {  
                 "name": "UDISE+ (Unified District Information System for Education)",
                 "description": "46 indicators on school education across India (2018-19 to 2024-25). Overview (1-9): total schools, enrolments, teachers, percentage shares by category/level, PTR, average teachers/enrolments per school. Special focus (10-15): zero-enrolment schools, single-teacher schools, enrolment brackets, proportion by level. Schools (16, 18-20): by infrastructure facility, by level of education, by management and school category, AWC/pre-primary sections. Teachers (21-26): total by management, by gender and class taught, PTR by level, percentage trained, percentage professionally qualified. Enrolment (28-38): total students, CWSN, pre-school experience, GER, NER, ANER, ASER by age group, GPI of GER, OBC/Muslim minority/all minority enrolment percentages. Transition metrics (39-43): promotion, repetition, dropout, transition, retention rates. Facilities (45-49): drinking water (by source type), library books per school, educational parameters by management, computers and digital initiatives (by sub-indicator), ICT labs.",
                 "use_for": "Schools, enrolment, dropout rates, teachers, pupil-teacher ratio, GER, NER, GPI, CWSN, school infrastructure, ICT labs, drinking water in schools, minority enrolment, OBC enrolment, trained teachers, school education statistics"
@@ -1516,9 +1526,9 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "IRRIGATION": {
                 "name": "IRRIGATION (6th Minor Irrigation Census)",
-                "description": "3 indicators on minor irrigation: number of schemes (by water source type), schemes of Culturable Command Area (CCA), Irrigation Potential Created (IPC) and Irrigation Potential Utilized (IPU), and area irrigated by minor irrigation schemes (by season). State-wise data for 2017-18 only. Filters: indicator_code (1-3), state_code (1-34, 34 = All India), year (YYYY-YY), type_code, sub_type_code, sub_indicator_code, season_code.",
-                "use_for": "Minor irrigation schemes, irrigation potential created/utilized, area irrigated by season, ground water vs surface water irrigation, state-wise irrigation statistics"
-            }                                    
+                "description": "Minor Irrigation Census (irrigation, NOT the Economic Census): 3 indicators on minor irrigation: number of schemes (by water source type), schemes of Culturable Command Area (CCA), Irrigation Potential Created (IPC) and Irrigation Potential Utilized (IPU), and area irrigated by minor irrigation schemes (by season). State-wise data for 2017-18 only. Filters: indicator_code (1-3), state_code (1-34, 34 = All India), year (YYYY-YY), type_code, sub_type_code, sub_indicator_code, season_code.",
+                "use_for": "Irrigation census, minor irrigation census, irrigation, irrigated area, land watered by canals, ponds, tanks, wells, tubewells, kharif/monsoon and rabi/winter season irrigation, ground water vs surface water irrigation, dugwell, flow and lift schemes, CCA, irrigation potential created/utilized, state-wise irrigation statistics"
+            }
         },
         "workflow": [
             "1. list_datasets() - identify the relevant dataset",

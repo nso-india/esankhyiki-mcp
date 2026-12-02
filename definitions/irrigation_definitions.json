@@ -2,16 +2,16 @@
   {
     "indicator_code": 1,
     "name": "Number of Schemes",
-    "description": "Number of Schemes"
+    "description": "Number of minor irrigation schemes. A scheme having Culturable Command Area (CCA) up to 2,000 hectares individually is classified as a minor irrigation scheme; schemes meant only for recharge of ground water are also included. Ground water schemes: dugwell (open well), shallow tubewell (bore depth up to about 35 m, CCA up to 10 ha), medium tubewell (35-70 m, CCA 10-15 ha) and deep tubewell (70 m and more, CCA up to 50 ha). Surface water schemes: surface flow schemes, which use rainwater by storing it (tanks, reservoirs, small ponds or bundhis) or diverting it from a stream, nalah or river, and lift schemes. Filters: state_code, type_code (1=Ground Water, 2=Surface Water, 3=Grand Total), sub_type_code (1-7)."
   },
   {
     "indicator_code": 2,
     "name": "Schemes of Culturable Command Area (CCA), Irrigation Potential Created (IPC) and Irrigation Potential Utilized (IPU)",
-    "description": "Schemes of Culturable Command Area (CCA), Irrigation Potential Created (IPC) and Irrigation Potential Utilized (IPU)"
+    "description": "Culturable Command Area (CCA): the area which can be irrigated from a scheme and is fit for cultivation. Irrigation Potential Created (IPC): the total gross area proposed to be irrigated under different crops during a year by a scheme; area under more than one crop in the same year is counted once per crop, and if the original potential is not known the maximum area irrigated during the past five years or so may be taken. Irrigation Potential Utilized (IPU): the gross area actually irrigated during the reference year out of the gross proposed area. Values are in hectares, for Ground Water and Surface Water schemes. Filters: state_code, sub_indicator_code (1-6)."
   },
   {
     "indicator_code": 3,
     "name": "Area irrigated by Minor Irrigation Schemes (In Use & Temporarily not in Use)",
-    "description": "Area irrigated by Minor Irrigation Schemes (In Use & Temporarily not in Use)"
+    "description": "Area irrigated by minor irrigation schemes (in use and temporarily not in use), in hectares, by water source type and crop season. Gross irrigated area is the area irrigated under various crops during a year, counting land irrigated under more than one crop once per crop; net irrigated area is the area cultivated and irrigated at least once in the reference year in any one season or for any one crop. Filters: state_code, type_code (1=Ground Water, 2=Surface Water), season_code (1=Kharif, 2=Rabi, 3=Perennial, 4=Others, 5=Total)."
   }
 ]
