@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
+### Changed
+- CPI: removed the hard-coded group table and base-year/All-India constants. The latest base year, the All-India state code, the food-inflation group and each group's parent division are now read from the CPI filter APIs (cached for 6 hours), so new base years or code changes in the DB need no code change.
+
+### Fixed
+- PLFS (F-05): WPR and UR definitions in `definitions/plfs_definitions.json` were copies of the LFPR text; each now has its own definition.
+- PLFS (F-11): `get_indicators` ignored `frequency_code`; it now returns only the requested set. Indicators hidden from the indicator-list API (marked inactive in the DB) are found by probing gaps in the code sequence with the filter API and added back when they have data.
+- PLFS (F-12): monthly coverage text was hard-coded; `get_metadata` now returns `data_coverage` (years, months, quarters) read from the filter API.
+- PLFS (F-37): indicator 4 definition listed NCO Divisions 6-8 under "Division 5"; each division is now named.
+
+
+### Changed
+- IIP: base year 2022-23 added as the latest and default base year (data from 2023-24 onwards). 2011-12 is now documented as ending March 2026. Updated `get_iip_base_years` note and `get_iip_filters` default in `client.py`, the IIP `get_metadata` default and `list_datasets` description in `mospi_server.py`, and the IIP swagger (v1.0.11 -> v1.0.12): `base_year` enum now includes "2022-23" and `category_code` range is documented as 01 to 14.
+
 ### Added
 - IRRIGATION (6th Minor Irrigation Census) with 3 indicators: Number of Schemes; Schemes of Culturable Command Area (CCA), Irrigation Potential Created (IPC) and Irrigation Potential Utilized (IPU); Area irrigated by Minor Irrigation Schemes. State-wise (state_code 1-34, 34 = All India), FY 2017-18. Filters: indicator_code, state_code, year (YYYY-YY), type_code, sub_type_code, sub_indicator_code, season_code. Swagger and definitions added.
 

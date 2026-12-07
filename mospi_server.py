@@ -2,6 +2,7 @@ import sys
 import os
 import json
 import re
+import time
 import yaml
 from typing import Dict, Any, Optional
 from fastmcp import FastMCP
@@ -28,6 +29,8 @@ def _apply_definitions(indicators: list, definitions: Dict) -> None:
         code = indicator.get("indicator_code") or indicator.get("code")
         if code in definitions:
             indicator["definition"] = definitions[code].get("description", "")
+            if not indicator.get("description") and definitions[code].get("name"):
+                indicator["description"] = definitions[code]["name"]
         elif indicator.get("label"):
             indicator["definition"] = indicator["label"]
 
@@ -299,6 +302,131 @@ def transform_filters(filters: Dict[str, Any]) -> Dict[str, str]:
         result[k] = str(v)
     return result
 
+# All-India state code per dataset (datasets without one are not listed).
+ALL_INDIA_CODE = {
+    "PLFS": "99", "ASI": "99", "NFHS": "99", "GENDER": "99",
+    "CPIALRL": "99", "HCES": "99", "NSS72": "99",
+    "NAS": "37", "AISHE": "37", "ASUSE": "37", "NSS71": "37", "NSS73": "37",
+    "NSS74": "37", "NSS76": "37", "NSS77": "37", "NSS78": "37",
+    "NSS79": "37", "NSS80": "37", "TUS": "37",
+    "MNRE": "36", "NSS72T": "36",
+    "IRRIGATION": "34",
+    "NSS75E": "39", 
+# CPI: All-India code depends on base_year and is read from CPI metadata (see _all_india_code)
+}
+# ---------------------------------------------------------------------------
+# Live metadata helpers: codes are read from the MoSPI filter APIs (cached),
+# so the server follows the DB instead of hard-coded code tables.
+# ---------------------------------------------------------------------------
+_META_CACHE: Dict[tuple, tuple] = {}
+_META_TTL_SECONDS = 6 * 3600
+_ALL_INDIA_NAMES = {"all india"}
+
+
+def _cached(key: tuple, fetch):
+    """Return fetch() and cache successful results for _META_TTL_SECONDS."""
+    hit = _META_CACHE.get(key)
+    if hit and time.time() - hit[0] < _META_TTL_SECONDS:
+        return hit[1]
+    value = fetch()
+    if isinstance(value, dict) and not value.get("error"):
+        _META_CACHE[key] = (time.time(), value)
+    return value
+
+
+def _iter_dicts(obj):
+    """Yield every dict nested anywhere inside a metadata response."""
+    if isinstance(obj, dict):
+        yield obj
+        for v in obj.values():
+            yield from _iter_dicts(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _iter_dicts(v)
+
+
+def _codes_named(meta, code_key: str, names) -> list:
+    """Codes under code_key whose sibling text field equals one of names (case-insensitive)."""
+    wanted = {n.lower() for n in names}
+    return [str(d[code_key]) for d in _iter_dicts(meta)
+            if code_key in d and any(isinstance(v, str) and " ".join(v.split()).lower() in wanted
+                                     for k, v in d.items() if k != code_key)]
+
+
+def _cpi_meta(base_year: str, level: str = "Group"):
+    return _cached(("CPI", str(base_year), level),
+                   lambda: mospi.get_cpi_filters(base_year=str(base_year), level=level, series_code="Current"))
+
+
+def _cpi_latest_base_year() -> Optional[str]:
+    """Latest CPI base year, read from the base-year API."""
+    meta = _cached(("CPI", "base_years"), mospi.get_cpi_base_years)
+    years = [str(d["base_year"]) for d in _iter_dicts(meta) if str(d.get("base_year", "")).isdigit()]
+    return max(years, key=int) if years else None
+
+
+def _cpi_all_india_code(base_year: str) -> Optional[str]:
+    """All-India state_code for a CPI base year, read from its metadata."""
+    codes = _codes_named(_cpi_meta(base_year), "state_code", _ALL_INDIA_NAMES)
+    return codes[0] if codes else None
+
+
+def _cpi_state_codes(base_year: str) -> set:
+    return {str(d["state_code"]) for d in _iter_dicts(_cpi_meta(base_year)) if "state_code" in d}
+
+
+def _cpi_groups_under_division(base_year: str) -> Dict[str, dict]:
+    """Groups that sit under a division (hierarchical base years), keyed by group_code."""
+    return {str(d["group_code"]): d for d in _iter_dicts(_cpi_meta(base_year))
+            if "group_code" in d and "division_code" in d
+            and "class_code" not in d and "sub_class_code" not in d}
+
+
+_ALL_INDIA_WORDS = {"all", "all india", "all_india", "allindia", "india", "national"}
+_STATE_PARAMS = ("state_code", "state_ut_code", "state")
+
+
+def _all_india_code(dataset: str, filters: Dict[str, Any]) -> Optional[str]:
+    """Return this dataset's All-India code, or None if it has none."""
+    if dataset.startswith("CPI_"):  # CPI_GROUP / CPI_ITEM after auto-routing
+        base_year = filters.get("base_year") or _cpi_latest_base_year()
+        return _cpi_all_india_code(base_year) if base_year else None
+    return ALL_INDIA_CODE.get(dataset)
+
+
+def resolve_all_india(dataset: str, filters: Dict[str, str]) -> Optional[str]:
+    """Rewrite state='all_india' to the dataset's real code, in place.
+
+    Returns a note when it rewrote a value, or a warning when an explicit code
+    is All India in another dataset but a real place in this one.
+    """
+    valid = {p["name"] for p in get_swagger_param_definitions(dataset)}
+    param = next((p for p in _STATE_PARAMS if p in valid and p in filters), None)
+    if param is None:
+        return None
+    code = _all_india_code(dataset, filters)
+    parts = [s.strip() for s in str(filters[param]).split(",")]
+    if any(p.lower() in _ALL_INDIA_WORDS for p in parts):
+        if code is None:
+            return f"{dataset} has no All-India row; omit {param} or pick states."
+        filters[param] = ",".join(code if p.lower() in _ALL_INDIA_WORDS else p for p in parts)
+        return f"{param}='all_india' was mapped to {code} (All India in {dataset})."
+    others = set(ALL_INDIA_CODE.values()) | {"1", "99"}
+    # CPI: an All-India code from another base year that does not exist in this base year's
+    # state list can only mean All India, so map it to this base year's code (both from metadata).
+    if dataset.startswith("CPI_") and code:
+        known = _cpi_state_codes(filters.get("base_year", ""))
+        stale = [p for p in parts if p in others and p != code and known and p not in known]
+        if stale:
+            filters[param] = ",".join(code if p in stale else p for p in parts)
+            return (f"{param}={','.join(stale)} is not a state code in CPI base_year {filters.get('base_year')}; "
+                    f"it was mapped to {code} (All India in this base year).")
+    clash = [p for p in parts if p in others and p != code]
+    if clash:
+        return (f"{param}={','.join(clash)} is a state/UT code in {dataset}, not All India. "
+                + (f"All India is {code}." if code else "This dataset has no All-India row."))
+    return None
+
 # PLFS stores annual calendar years as "PLFS YYYY" but quarterly/monthly years as plain "YYYY".
 # Accepts "2024", "PLFS 2024", "plfs2024", "PLFS-2024" etc.; Agriculture Years "YYYY-YY" never match.
 _PLFS_CALENDAR_YEAR_RE = re.compile(r"^(?:PLFS[\s_-]*)?(\d{4})$", re.IGNORECASE)
@@ -429,7 +557,7 @@ def get_indicators(
     and GENDER covers 154 indicators across health, education, labor, and crime.
 
     For PLFS and ASUSE, indicators are grouped by frequency_code:
-      - PLFS frequency_code=1 (Annual): all 8 indicators including wages
+      - PLFS frequency_code=1 (Annual): 8 indicators including wages (5 is Agriculture Years only)
       - PLFS frequency_code=2 (Quarterly): indicators 1-4 only
       - PLFS frequency_code=3 (Monthly): indicators 1-3 only
       frequency_code selects the indicator set, not time granularity.
@@ -498,7 +626,11 @@ def get_indicators(
     if dataset not in indicator_methods:
         return {"error": f"Unknown dataset: {dataset}", "valid_datasets": VALID_DATASETS}
 
-    result = indicator_methods[dataset]()
+    if dataset == "PLFS":
+        # Return only the requested frequency's indicator set (was ignored before)
+        result = mospi.get_plfs_indicators(frequency_code=frequency_code)
+    else:
+        result = indicator_methods[dataset]()
     result = enrich_indicators(result, dataset)
 
     result["next_step"] = "get_metadata(dataset, indicator_code) to retrieve valid filter values."
@@ -554,14 +686,14 @@ def get_metadata(
                         For RBI, this maps to sub_indicator_code internally.
         state_code: For NAS only - required when indicator_code is 23-34
                     (state-level GSDP/NSDP/GSVA family). Values 01-37, where
-                    37 = All-India aggregate. Comma separated for multiple
+                    37 = All-India aggregate.For other datasets pass state_code="all_india"; the numeric code differs by dataset. Comma separated for multiple
                     states. Not applicable when frequency_code=2 (Quarterly) -
                     state-level indicators have Annual data only.
         frequency_code: Required for PLFS and ASUSE.
                         PLFS: 1=Annual, 2=Quarterly bulletin, 3=Monthly.
                         ASUSE: 1=Annual, 2=Quarterly.
         base_year: Required for CPI ("2024"/"2012"/"2010"),
-                   IIP ("2011-12"/"2004-05"/"1993-94"),
+                   IIP ("2022-23"/"2011-12"/"2004-05"/"1993-94"),
                    NAS ("2022-23"/"2011-12"),
                    WPI ("2022-23"/"2011-12"/"2004-05"/"1993-94").
                    Not applicable for PLFS, ASI.
@@ -599,27 +731,44 @@ def get_metadata(
 
         if dataset == "CPI":
             swagger_key = "CPI_ITEM" if (level or "Group") == "Item" else "CPI_GROUP"
+            base_year = base_year or _cpi_latest_base_year()
             result = mospi.get_cpi_filters(
-                base_year=base_year or "2024",
+                base_year=base_year,
                 level=level or "Group",
                 series_code=series or "Current"
             )
             result["api_params"] = get_swagger_param_definitions(swagger_key)
             result["next_step"] = _next
+            years = sorted({int(d["year"]) for d in _iter_dicts(result) if str(d.get("year", "")).isdigit()})
             result["base_year_coverage"] = (
-                f"Current base_year='{base_year or '2024'}'. "
-                "Other available base years: '2024', '2012', '2010'. "
-                "Each base year has different item structures and time coverage."
+                f"base_year='{base_year}' (latest is '{_cpi_latest_base_year()}'). "
+                + (f"Data years for this base year: {years[0]}-{years[-1]}. " if years else "")
+                + "Each base year has its own codes and time coverage; use only codes from this response."
             )
+            notes = []
+            all_india = _codes_named(result, "state_code", _ALL_INDIA_NAMES)
+            if all_india:
+                notes.append(f"All India is state_code={all_india[0]} in base_year {base_year}; "
+                             "state codes differ between base years.")
+            food = (_codes_named(result, "group_code", {"consumer food price"})
+                    or _codes_named(result, "group_code", {"food"}))
+            if food:
+                notes.append(f"Food inflation (CFPI) is group_code={food[0]} in base_year {base_year}, "
+                             "not the broader food-and-beverages total.")
+            if _cpi_groups_under_division(base_year):
+                notes.append("In this base year groups sit under divisions and the data API has no group filter: "
+                             "get_data sends the group's division_code and names the group rows to read.")
+            if notes:
+                result["parameter_notes"] = " ".join(notes)
             return _check_empty_metadata(result, dataset, base_year=base_year, level=level, series=series)
 
         elif dataset == "IIP":
-            result = mospi.get_iip_filters(base_year=base_year or "2011-12", frequency=frequency or "Annually")
+            result = mospi.get_iip_filters(base_year=base_year or "2022-23", frequency=frequency or "Annually")
             result["api_params"] = get_swagger_param_definitions("IIP")
             result["next_step"] = _next
             result["base_year_coverage"] = (
-                f"Current base_year='{base_year or '2011-12'}', frequency='{frequency or 'Annually'}'. "
-                "Other available base years: '2011-12', '2004-05', '1993-94'. "
+                f"Current base_year='{base_year or '2022-23'}', frequency='{frequency or 'Annually'}'. "
+                "Available base years: '2022-23' (latest, data from 2023-24), '2011-12' (till March 2026), '2004-05', '1993-94'. "
                 "frequency='Annually': use financial_year param (YYYY-YY). "
                 "frequency='Monthly': use year (YYYY) and month_code params."
             )
@@ -684,13 +833,14 @@ def get_metadata(
                          "Year format: plain YYYY (e.g. 2024). quarter_code: 2=JUL-SEP, 3=OCT-DEC, 4=JAN-MAR, 5=APR-JUN "
                          "(annual: quarter_code 2-5 only for indicator_codes 6-8 in Agriculture Years; 1=all otherwise). "
                          "Available quarters: 2018 [2,3,5], 2019-2024 [2,3,4,5], 2025 [2,3,5], 2026 [4,5]. "
-                         "frequency_code=3 (Monthly, Apr 2025 to Sep 2026 except March 2026 - month_code=3 has no data, All India only): indicators 1-3 only. "
+                         "frequency_code=3 (Monthly, All India only): indicators 1-3 only; data_coverage lists the years and months that have data. "
                          "Year format: YYYY (e.g. 2025). "
                          "year_type_code: 1=Agriculture Year (YYYY-YY), 2=Calendar Year ('PLFS YYYY'); applies to annual data (NULL for quarterly rows). "
                          "state_code=99 for All India; omitting state_code returns all states. "
                          "indicator_code=4 annual calendar years also support industry_code (1-13, used with broad_status_employment_code) "
                          "and nic_division_code (1-758); both All India (state_code=99) only. "
                          "nco_division_code: Agriculture Years codes 1-11, calendar years codes 12-188; codes other than 1 are All India only. "
+                         "In calendar years the division totals are the nco_division entries named 'Division N'. "
                          "In calendar years each breakdown is a separate table, so pass only one breakdown filter at a time "
                          "(indicator_code=4: industry_code may be combined with broad_status_employment_code; "
                          "indicator_codes 1-3: age_code alone, education_code alone, or age_code with religion_code or social_category_code). "
@@ -698,6 +848,15 @@ def get_metadata(
                          "(reported as year_auto_selected); pass year='all' for every year (trend/time-series questions).",
                 "next_step": _next,
             }
+            # Coverage read from the filter API, so it follows the DB (no hard-coded month ranges)
+            coverage = {}
+            for key, code_key in (("year", "year"), ("month", "month_code"), ("quarter", "quarter_code")):
+                values = [d[code_key] for d in _iter_dicts(filters.get("data") if isinstance(filters, dict) else None)
+                          if code_key in d and isinstance(d[code_key], (str, int))]
+                if values:
+                    coverage[key] = sorted(set(values), key=lambda v: (0, int(v), "") if str(v).isdigit() else (1, 0, str(v)))
+            if coverage:
+                result["data_coverage"] = coverage
             return _check_empty_metadata(result, dataset, indicator_code=indicator_code, frequency_code=frequency_code)
 
         elif dataset == "NAS":
@@ -802,7 +961,7 @@ def get_metadata(
                 "Pass module when indicator_code is ambiguous (16-19, 24, 26, 29, 32, 34, 36). "
                 "AIDIS filter/data params follow swagger_user_nss77_aidis.yaml "
                 "(e.g. tenure_agency_code, size_class_code, nature_of_interest_code, survey_year_code). "
-                "AIDIS data API: limit 20-100 (default 20). Change the limit value to retrieve the desired number of records. state_code=37 is All-India."
+                "AIDIS data API: limit 20-100 (default 20). Change the limit value to retrieve the desired number of records. state_code=37 is All-India (dataset-specific)."
             )
             result["next_step"] = _next
             return _check_empty_metadata(result, dataset, indicator_code=indicator_code, module=module)
@@ -891,7 +1050,7 @@ def get_metadata(
                 "indicator_code maps to type_of_renewable_energy_code in the API. "
                 "Solar (1), Hydro (3), and Bio (4) have category_code values; "
                 "Wind (2) and Total Power (5) have no categories. "
-                "year is YYYY (calendar year). state_code=36 is All India. "
+                "year is YYYY (calendar year). state_code=36 is All India (dataset-specific). "
                 "Values represent installed capacity in MW. "
                 "Frequency is monthly."
             )
@@ -910,7 +1069,7 @@ def get_metadata(
                 "survey_code is required by the data API. 1=Disability module (indicators 1-13), "
                 "2=Housing & drinking water module (indicators 14-26). "
                 "Auto-derived from indicator_code if omitted. "
-                "state_code=37 is All India. Filter keys use id/label (e.g. state, gender, sector)."
+                "state_code=37 is All-India (dataset-specific). Filter keys use id/label (e.g. state, gender, sector)."
             )
             result["next_step"] = _next
             return _check_empty_metadata(result, dataset, indicator_code=indicator_code, survey_code=survey_code)
@@ -943,7 +1102,7 @@ def get_metadata(
                 "survey_code is required by the data API. 1=CMST (Comprehensive Modular Survey: Telecom)," 
                 "2=CMSE (Comprehensive Modular Survey: Education). "
                 " It is auto-derived from indicator_code (1-20 -> CMST, 23-42 -> CMSE) but must be passed in get_data filters. "
-                "state_code=37 is All-India."
+                "state_code=37 is All-India (dataset-specific)."
             )
             result["next_step"] = _next
             return _check_empty_metadata(result, dataset, indicator_code=indicator_code, survey_code=survey_code)
@@ -975,7 +1134,7 @@ def get_metadata(
             result["parameter_notes"] = (
                 "survey_code is required by the data API. 1=Social Consumption: Education (indicators 1-12), "
                 "2=Social Consumption: Health (indicators 13-46). "
-                "Auto-derived from indicator_code if omitted. state_code=37 is All India."
+                "Auto-derived from indicator_code if omitted. state_code=37 is All India (dataset-specific)."
                 )
             result["next_step"] = _next
             return _check_empty_metadata(result, dataset, indicator_code=indicator_code, survey_code=survey_code)
@@ -1000,7 +1159,7 @@ def get_metadata(
             result["api_params"] = get_swagger_param_definitions("NSS72T")
             result["parameter_notes"] = (
                 "NSS72T (Domestic Tourism Expenditure, July 2014 - June 2015) has no survey_code. "
-                "state_code=36 is All India. Each indicator supports only a specific subset of filters, "
+                "state_code=36 is All India (dataset-specific). Each indicator supports only a specific subset of filters, "
                 "so combining filters across indicators returns no data."
             )
             result["next_step"] = _next
@@ -1160,6 +1319,35 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
     # Transform filters: skip None values and convert to strings
     transformed_filters = transform_filters(filters)
 
+    # CPI: base_year is required by the API; default to the latest one (from the base-year API)
+    cpi_base_year_note = None
+    if dataset in ("CPI_GROUP", "CPI_ITEM") and not transformed_filters.get("base_year"):
+        latest = _cpi_latest_base_year()
+        if latest:
+            transformed_filters["base_year"] = latest
+            cpi_base_year_note = f"base_year was not given, so the latest base_year '{latest}' was used."
+
+    # CPI: where groups sit under divisions (per metadata) the data API has no group filter,
+    # so send each group's parent division_code instead
+    cpi_group_note = None
+    if dataset == "CPI_GROUP" and transformed_filters.get("group_code"):
+        by_group = _cpi_groups_under_division(transformed_filters.get("base_year", ""))
+        if by_group:
+            wanted = [g.strip() for g in transformed_filters.pop("group_code").split(",")]
+            unknown = [g for g in wanted if g not in by_group]
+            if unknown:
+                return {"error": f"group_code {','.join(unknown)} not found for CPI base_year "
+                                 f"{transformed_filters.get('base_year')}.",
+                        "suggestion": "Call get_metadata(dataset='CPI') for valid group codes."}
+            if "division_code" not in transformed_filters:
+                transformed_filters["division_code"] = ",".join(
+                    sorted({str(by_group[g]["division_code"]) for g in wanted}, key=int))
+            names = ", ".join(f"'{by_group[g].get('group_name', g)}'" for g in wanted)
+            cpi_group_note = (
+                f"This base year has no group filter, so division_code={transformed_filters['division_code']} was used. "
+                f"Read the rows whose group is {names} and class is null for the group value."
+            )
+
     # NSS71 requires survey_code; auto-derive from indicator_code if not supplied
     if dataset == "NSS71" and "survey_code" not in transformed_filters:
         ic = transformed_filters.get("indicator_code")
@@ -1180,6 +1368,12 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
     # WPI auto-selects base_year based on year filter if not provided 
     if dataset == "WPI" and "base_year" not in transformed_filters:
         years = [y.strip() for y in transformed_filters.get("year", "").split(",") if y.strip().isdigit()]
+        transformed_filters["base_year"] = "2011-12" if years and max(int(y) for y in years) < 2023 else "2022-23"
+
+    # IIP auto-selects base_year if not provided
+    if dataset == "IIP" and "base_year" not in transformed_filters:
+        raw = transformed_filters.get("year") or transformed_filters.get("financial_year", "")
+        years = [y.strip()[:4] for y in raw.split(",") if y.strip()[:4].isdigit()]
         transformed_filters["base_year"] = "2011-12" if years and max(int(y) for y in years) < 2023 else "2022-23"
 
     # RBI uses sub_indicator_code but accept indicator_code for consistency
@@ -1267,6 +1461,7 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
             plfs_year_changes = _normalize_plfs_year(transformed_filters)
 
     # Validate params against swagger spec
+    state_note = resolve_all_india(dataset, transformed_filters)
     validation = validate_filters(dataset, transformed_filters)
     if not validation["valid"]:
         return {"error": "Invalid parameters", **validation}
@@ -1328,7 +1523,13 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
                 "No year was given, so the latest available year with data for these filters was used. "
                 "Pass year='all' to get every year, or a specific year."
             )
-
+    if state_note and isinstance(result, dict):
+        result["state_code_note"] = state_note
+    if isinstance(result, dict):
+        if cpi_base_year_note:
+            result["base_year_note"] = cpi_base_year_note
+        if cpi_group_note:
+            result["group_code_note"] = cpi_group_note
     return result
 
 # Comprehensive API documentation tool
@@ -1366,12 +1567,12 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "CPI": {
                 "name": "Consumer Price Index",
-                "description": "Hierarchical commodity structure (Groups and Items) with base years 2010/2012/2024. Tracks consumer inflation across 600+ items organized into food, fuel, housing, clothing, and miscellaneous categories. Supports state-level analysis at group level and All-India analysis at item level.",
-                "use_for": "Retail inflation, price indices, cost of living, commodity price trends"
+                "description": "Hierarchical commodity structure (Groups and Items) across several base years. Tracks consumer inflation across 600+ items organized into food, fuel, housing, clothing, and miscellaneous categories. Supports state-level analysis at group level and All-India analysis at item level. The latest base year, the All-India state code and the food-inflation (CFPI) group differ by base year; get_metadata reads them from the API",
+                "use_for": "Retail inflation, food inflation (CFPI), price indices, cost of living, commodity price trends"
             },
             "IIP": {
                 "name": "Index of Industrial Production",
-                "description": "Category-based structure with base years (1993-94, 2004-05, 2011-12) and frequency options (monthly/annual). Measures industrial output across manufacturing, mining, and electricity sectors using use-based classification (basic goods, capital goods, intermediate goods, consumer durables/non-durables).",
+                "description": "Category-based structure with base years (1993-94, 2004-05, 2011-12, 2022-23; 2022-23 is the latest, 2011-12 ends March 2026) and frequency options (monthly/annual). Measures industrial output across manufacturing, mining, and electricity sectors using use-based classification (basic goods, capital goods, intermediate goods, consumer durables/non-durables).",
                 "use_for": "IIP index, industrial production index, manufacturing index, mining/electricity index, growth rates, textiles, metals, vehicles, consumer durables, capital goods"
             },
             "ISP": {

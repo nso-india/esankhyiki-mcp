@@ -78,6 +78,12 @@ DATASETS = [
         id="IIP",
     ),
     pytest.param(
+        "IIP",
+        {"base_year": "2022-23", "frequency": "Monthly"},
+        {"base_year": "2022-23", "frequency": "Monthly", "type": "All", "limit": "1"},
+        id="IIP_2022_23",
+    ),
+    pytest.param(
         "ISP",
         {"base_year": "2024-25", "frequency_code": 2},
         {"base_year": "2024-25", "frequency_code": "2", "limit": "1"},
@@ -500,3 +506,83 @@ async def test_get_data_ec_invalid_indicator(mcp_target):
         {"dataset": "EC", "filters": {"indicator_code": "abc"}},
     )
     assert "error" in data
+
+
+
+
+# ---------------------------------------------------------------------------
+# PLFS (health check F-05, F-11, F-12, F-37)
+# ---------------------------------------------------------------------------
+
+async def test_get_indicators_plfs_respects_frequency_code(mcp_target):
+    """get_indicators: PLFS frequency_code returns only that set, with no gaps in the annual codes."""
+    data = await call(mcp_target, "get_indicators", {"dataset": "PLFS", "frequency_code": 1})
+    groups = data.get("indicators_by_frequency", {})
+    assert list(groups) == ["frequency_code_1_Annual"], groups.keys()
+    codes = [i.get("indicator_code") for i in groups["frequency_code_1_Annual"]]
+    assert codes == list(range(1, max(codes) + 1)), codes
+
+
+async def test_get_indicators_plfs_definitions(mcp_target):
+    """get_indicators: WPR/UR definitions are their own (not LFPR's); NCO divisions 6-8 are named."""
+    data = await call(mcp_target, "get_indicators", {"dataset": "PLFS", "frequency_code": 1})
+    by_code = {i["indicator_code"]: i.get("definition", "")
+               for i in data["indicators_by_frequency"]["frequency_code_1_Annual"]}
+    assert "Worker Population Ratio" in by_code[2] and "employed persons" in by_code[2]
+    assert "unemployed among the persons in the labour force" in by_code[3]
+    for div in ("Division 6:", "Division 7:", "Division 8:"):
+        assert div in by_code[4]
+
+
+async def test_get_metadata_plfs_monthly_coverage_from_api(mcp_target):
+    """get_metadata: PLFS monthly coverage comes from the filter API, not hard-coded text."""
+    data = await call(mcp_target, "get_metadata",
+                      {"dataset": "PLFS", "indicator_code": 3, "frequency_code": 3})
+    cov = data.get("data_coverage", {})
+    assert cov.get("year") and cov.get("month")
+    assert "Sep 2026" not in data.get("parameter_notes", "")
+
+
+# ---------------------------------------------------------------------------
+# CPI base_year 2024 (health check F-03 / F-04)
+# ---------------------------------------------------------------------------
+
+CPI_2024_OCT_2026 = {"base_year": "2024", "series": "Current", "year": "2026",
+                     "month_code": "10", "sector_code": "3", "limit": "50"}
+
+
+async def test_get_data_cpi_2024_state_99_maps_to_all_india(mcp_target):
+    """get_data: CPI base 2024 has no state 99; it is rewritten to 1 (All India)."""
+    data = await call(
+        mcp_target,
+        "get_data",
+        {"dataset": "CPI", "filters": {**CPI_2024_OCT_2026, "state_code": "99", "division_code": "1"}},
+    )
+    assert data.get("msg") != "No Data Found", data
+    assert "state_code_note" in data
+    assert all(row.get("state") == "All India" for row in data.get("data", []))
+
+
+async def test_get_data_cpi_2024_food_group_row(mcp_target):
+    """get_data: group_code=1 in base 2024 returns the '01.1 Food' row instead of HTTP 400."""
+    data = await call(
+        mcp_target,
+        "get_data",
+        {"dataset": "CPI", "filters": {**CPI_2024_OCT_2026, "state_code": "1", "group_code": "1"}},
+    )
+    assert "error" not in data, data
+    assert "group_code_note" in data
+    food = [r for r in data.get("data", []) if r.get("code") == "01.1"]
+    assert food and food[0].get("group") == "Food"
+
+
+async def test_get_data_cpi_default_base_year_2024(mcp_target):
+    """get_data: CPI without base_year uses 2024 and says so."""
+    filters = {k: v for k, v in CPI_2024_OCT_2026.items() if k != "base_year"}
+    data = await call(
+        mcp_target,
+        "get_data",
+        {"dataset": "CPI", "filters": {**filters, "state_code": "1", "division_code": "0"}},
+    )
+    assert "base_year_note" in data
+    assert all(row.get("base_year") == "2024" for row in data.get("data", []))

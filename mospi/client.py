@@ -136,22 +136,45 @@ class MoSPI:
     # PLFS Metadata Methods
     # =========================================================================
 
-    def get_plfs_indicators(self) -> Dict[str, Any]:
-        """Fetch PLFS indicators grouped by frequency_code."""
+    def get_plfs_indicators(self, frequency_code: Optional[int] = None) -> Dict[str, Any]:
+        """Fetch PLFS indicators grouped by frequency_code (only the given one, if passed).
+
+        The indicator-list API hides indicators marked inactive in the DB even when their
+        data exists, so gaps in the code sequence are probed with the filter API and added
+        back when it returns filters for them.
+        """
         url = f"{self.base_url}/api/plfs/getIndicatorListByFrequency"
+        frequencies = [(1, "Annual"), (2, "Quarterly"), (3, "Monthly")]
+        if frequency_code is not None:
+            frequencies = [f for f in frequencies if f[0] == frequency_code]
+            if not frequencies:
+                return {"error": f"frequency_code={frequency_code} is not valid for PLFS (1=Annual, 2=Quarterly, 3=Monthly).",
+                        "statusCode": False}
         result = {}
         try:
-            for fc, label in [(1, "Annual"), (2, "Quarterly"), (3, "Monthly")]:
+            for fc, label in frequencies:
                 response = self.session.get(url, params={"frequency_code": fc}, timeout=30)
                 response.raise_for_status()
-                data = response.json()
-                result[f"frequency_code_{fc}_{label}"] = data.get("data", [])
+                indicators = response.json().get("data", []) or []
+                listed = {i.get("indicator_code") for i in indicators}
+                top = max((c for c in listed if isinstance(c, int)), default=0)
+                for code in range(1, top):
+                    if code in listed:
+                        continue
+                    probe = self.get_plfs_filters(indicator_code=code, frequency_code=fc)
+                    if isinstance(probe, dict) and probe.get("data"):
+                        indicators.append({
+                            "indicator_code": code,
+                            "description": None,
+                            "note": "Not in the API indicator list (marked inactive in the DB), but its data is available.",
+                        })
+                indicators.sort(key=lambda i: i.get("indicator_code") or 0)
+                result[f"frequency_code_{fc}_{label}"] = indicators
             return {
                 "indicators_by_frequency": result,
-                "_note": "frequency_code=1 (Annual) has 8 indicators including all wages. "
-                         "It also has quarterly breakdowns (quarter_code 2-5) for indicator_codes 6-8 in Agriculture Years (YYYY-YY)."
-                         "frequency_code=2 (Quarterly) has 4 indicators for quarterly bulletin tables. "
-                         "frequency_code=3 (Monthly) has 3 indicators (2025+ data only). "
+                "_note": "Each frequency_code has its own indicator set (see indicators_by_frequency). "
+                         "Annual also has quarterly breakdowns (quarter_code 2-5) for indicator_codes 6-8 in Agriculture Years (YYYY-YY). "
+                         "Use get_metadata for the years and months that have data. "
                          "Annual calendar years are stored as 'PLFS YYYY' (e.g. 'PLFS 2024'); plain '2024' is also accepted by get_data. "
                          "Annual indicator_code=4 also has industry_code and nic_division_code breakdowns (calendar years, All India only). "
                          "Pick the frequency_code whose indicator set matches the query.",
@@ -266,10 +289,12 @@ class MoSPI:
             result = response.json()
             result["_note"] = (
                 "IIP has multiple base years with different commodity structures and time coverage. "
-                "Latest base_year is '2011-12'. "
-                "base_year='2011-12': Data from 2012-13 onwards. "
+                "Latest base_year is '2022-23' (use this for the latest months). "
+                "base_year='2022-23': Data from 2023-24 onwards (monthly from April 2023). "
+                "base_year='2011-12': Data from 2012-13 to March 2026 (series discontinued). "
                 "base_year='2004-05': Data from 2005-06 to 2016-17. "
                 "base_year='1993-94': Historical data. "
+                "Index values differ across base years; state the base year in the answer. "
                 "frequency='Annually': annual data using financial_year param (YYYY-YY). "
                 "frequency='Monthly': monthly data using year and month_code params."
             )
@@ -279,13 +304,13 @@ class MoSPI:
 
     def get_iip_filters(
         self,
-        base_year: str = "2011-12",
+        base_year: str = "2022-23",
         frequency: str = "Annually"
     ) -> Dict[str, Any]:
         """Fetch available IIP filters for given base year and frequency.
 
         Args:
-            base_year: "2011-12", "2004-05", or "1993-94"
+            base_year: "2022-23" (latest), "2011-12", "2004-05", or "1993-94"
             frequency: "Annually" or "Monthly"
         """
         params = {

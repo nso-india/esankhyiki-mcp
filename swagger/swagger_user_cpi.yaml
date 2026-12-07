@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: API for Consumer Price Index(CPI)
-  version: 1.0.11
+  version: 1.0.12
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -20,11 +20,11 @@ paths:
         required: true
         in: query
         schema:
-          default: '2012'
+          default: '2024'
           enum:
+          - "2024"
           - "2012"
           - "2010"
-          - "2024"
       - name: series
         required: true
         in: query
@@ -48,7 +48,7 @@ paths:
           pattern: ^\d+(,\d+)*$
       - name: state_code
         in: query
-        description: Enter the State code (for base_year 2024. Comma separated for multiple values)
+        description: Enter the State code. base_year 2024 - 1=All India, states 2-37 (new ids, different from 2012; take them from get_metadata). base_year 2012/2010 - 99=All India. Comma separated for multiple values
         schema:
           type: string
           pattern: ^\d+(,\d+)*$
@@ -161,11 +161,11 @@ paths:
         required: true
         in: query
         schema:
-          default: '2012'
+          default: '2024'
           enum:
+          - "2024"
           - "2012"
           - "2010"
-          - "2024"
       - name: series
         required: true
         in: query
@@ -189,14 +189,17 @@ paths:
           pattern: ^\d+(,\d+)*$
       - name: state_code
         in: query
-        description: Enter the State code (from 1-36 & 99 for all india comma separated
-          for multiple values)
+        description: Enter the State code. base_year 2024 - 1=All India, states 2-37 (new ids, different from 2012; take them from get_metadata). base_year 2012/2010 - 99=All India. Comma separated for multiple values
         schema:
           type: string
           pattern: ^\d+(,\d+)*$
       - name: group_code
         in: query
-        description: Enter the Group code(Comma separated for multiple values)
+        description: Enter the Group code (comma separated for multiple values). base_year
+          2012 - food inflation (CFPI) is group_code=7 ('Consumer Food Price'). base_year 2024
+          the API has no group filter; the server sends the parent division_code instead.
+          Food inflation (CFPI) is the row with code '01.1' (group 'Food'), not the division
+          01 total
         schema:
           type: string
           pattern: ^\d+(,\d+)*$
