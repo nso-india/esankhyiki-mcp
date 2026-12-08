@@ -5,16 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
+### Fixed
+- SPPI (F-06): the API ignored `financial_year` and returned 400 without `sppi_code`. `get_data` now defaults `sppi_code` to all services (1-10), accepts year formats like `2026-2027` and `FY 2026/27`, fetches all pages (the API's max `limit` is 100) and filters rows by year. Rows with a null index (Air Passenger before 2025-26) are dropped and `totalRecords` is corrected. `swagger_user_sppi.yaml`: `limit` documented as max 100.
+- BMW (F-08): the API ignored `year` and returned all years (2016-2024, newest first), and a comma-separated `indicator_code` gave 500. `get_data` now fetches all pages (the API's max `limit` is 200) and keeps only the requested years (single or comma-separated). A comma-separated `indicator_code` returns a clear error asking for one code at a time. SPPI and BMW share one year-filter workaround (`YEAR_FILTER_WORKAROUND` in `mospi_server.py`).
+### Removed
+- PLFS: indicator 5 ("Percentage of regular wage/salaried employees with employment condition as") is no longer offered, matching the MoSPI portal.  Annual PLFS now has 7 indicators (codes 1-4, 6-8). `get_indicators` drops it via `PLFS_HIDDEN_INDICATORS` in `client.py` and returns a new `indicator_count` field; `get_metadata` and `get_data` return a "not available" error for `indicator_code=5`. Its entry was removed from `definitions/plfs_definitions.json`, and all indicator-5 references were removed from `swagger_user_plfs.yaml` (v1.0.12 -> v1.0.13) and the PLFS docstrings, `parameter_notes` and `list_datasets` description. 
 
 ### Changed
 - CPI: removed the hard-coded group table and base-year/All-India constants. The latest base year, the All-India state code, the food-inflation group and each group's parent division are now read from the CPI filter APIs (cached for 6 hours), so new base years or code changes in the DB need no code change.
 
 ### Fixed
 - PLFS (F-05): WPR and UR definitions in `definitions/plfs_definitions.json` were copies of the LFPR text; each now has its own definition.
-- PLFS (F-11): `get_indicators` ignored `frequency_code`; it now returns only the requested set. Indicators hidden from the indicator-list API (marked inactive in the DB) are found by probing gaps in the code sequence with the filter API and added back when they have data.
+- PLFS (F-11): `get_indicators` ignored `frequency_code`; it now returns only the requested set. Indicators marked inactive in the DB are not added back, so the list matches the portal.
 - PLFS (F-12): monthly coverage text was hard-coded; `get_metadata` now returns `data_coverage` (years, months, quarters) read from the filter API.
 - PLFS (F-37): indicator 4 definition listed NCO Divisions 6-8 under "Division 5"; each division is now named.
-
 
 ### Changed
 - IIP: base year 2022-23 added as the latest and default base year (data from 2023-24 onwards). 2011-12 is now documented as ending March 2026. Updated `get_iip_base_years` note and `get_iip_filters` default in `client.py`, the IIP `get_metadata` default and `list_datasets` description in `mospi_server.py`, and the IIP swagger (v1.0.11 -> v1.0.12): `base_year` enum now includes "2022-23" and `category_code` range is documented as 01 to 14.

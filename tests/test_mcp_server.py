@@ -511,16 +511,28 @@ async def test_get_data_ec_invalid_indicator(mcp_target):
 
 
 # ---------------------------------------------------------------------------
-# PLFS (health check F-05, F-11, F-12, F-37)
+# PLFS (health check)
+
 # ---------------------------------------------------------------------------
 
 async def test_get_indicators_plfs_respects_frequency_code(mcp_target):
-    """get_indicators: PLFS frequency_code returns only that set, with no gaps in the annual codes."""
+    """get_indicators: PLFS frequency_code returns only that set; Annual has 7 indicators (no code 5), like the portal."""
     data = await call(mcp_target, "get_indicators", {"dataset": "PLFS", "frequency_code": 1})
     groups = data.get("indicators_by_frequency", {})
     assert list(groups) == ["frequency_code_1_Annual"], groups.keys()
     codes = [i.get("indicator_code") for i in groups["frequency_code_1_Annual"]]
-    assert codes == list(range(1, max(codes) + 1)), codes
+    assert codes == [1, 2, 3, 4, 6, 7, 8], codes
+    assert len(codes) == 7
+
+
+async def test_plfs_indicator_5_is_hidden(mcp_target):
+    """get_metadata / get_data: PLFS indicator_code=5 is not served (not on the portal)."""
+    meta = await call(mcp_target, "get_metadata",
+                      {"dataset": "PLFS", "indicator_code": 5, "frequency_code": 1})
+    assert "not available" in meta.get("error", ""), meta
+    data = await call(mcp_target, "get_data",
+                      {"dataset": "PLFS", "filters": {"indicator_code": "5", "frequency_code": "1"}})
+    assert "not available" in data.get("error", ""), data
 
 
 async def test_get_indicators_plfs_definitions(mcp_target):

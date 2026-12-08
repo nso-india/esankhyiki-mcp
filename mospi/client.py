@@ -135,13 +135,14 @@ class MoSPI:
     # =========================================================================
     # PLFS Metadata Methods
     # =========================================================================
-
+    # PLFS indicators not offered on the MoSPI portal; never listed even if the API returns them.
+    PLFS_HIDDEN_INDICATORS = frozenset({5})
     def get_plfs_indicators(self, frequency_code: Optional[int] = None) -> Dict[str, Any]:
         """Fetch PLFS indicators grouped by frequency_code (only the given one, if passed).
 
-        The indicator-list API hides indicators marked inactive in the DB even when their
-        data exists, so gaps in the code sequence are probed with the filter API and added
-        back when it returns filters for them.
+        Follows the portal: indicators marked inactive in the DB (not in the indicator-list
+        API) are not added back, and PLFS_HIDDEN_INDICATORS are always removed.
+        Annual = 7 indicators (1-4, 6-8), Quarterly = 4 (1-4), Monthly = 3 (1-3).
         """
         url = f"{self.base_url}/api/plfs/getIndicatorListByFrequency"
         frequencies = [(1, "Annual"), (2, "Quarterly"), (3, "Monthly")]
@@ -156,23 +157,16 @@ class MoSPI:
                 response = self.session.get(url, params={"frequency_code": fc}, timeout=30)
                 response.raise_for_status()
                 indicators = response.json().get("data", []) or []
-                listed = {i.get("indicator_code") for i in indicators}
-                top = max((c for c in listed if isinstance(c, int)), default=0)
-                for code in range(1, top):
-                    if code in listed:
-                        continue
-                    probe = self.get_plfs_filters(indicator_code=code, frequency_code=fc)
-                    if isinstance(probe, dict) and probe.get("data"):
-                        indicators.append({
-                            "indicator_code": code,
-                            "description": None,
-                            "note": "Not in the API indicator list (marked inactive in the DB), but its data is available.",
-                        })
+                indicators = [i for i in indicators
+                              if i.get("indicator_code") not in self.PLFS_HIDDEN_INDICATORS]
                 indicators.sort(key=lambda i: i.get("indicator_code") or 0)
                 result[f"frequency_code_{fc}_{label}"] = indicators
             return {
                 "indicators_by_frequency": result,
+                "indicator_count": {k: len(v) for k, v in result.items()},
                 "_note": "Each frequency_code has its own indicator set (see indicators_by_frequency). "
+                         "Annual has 7 indicators (codes 1-4, 6-8; code 5 is not available), "
+                         "Quarterly has 4 (1-4), Monthly has 3 (1-3). "
                          "Annual also has quarterly breakdowns (quarter_code 2-5) for indicator_codes 6-8 in Agriculture Years (YYYY-YY). "
                          "Use get_metadata for the years and months that have data. "
                          "Annual calendar years are stored as 'PLFS YYYY' (e.g. 'PLFS 2024'); plain '2024' is also accepted by get_data. "

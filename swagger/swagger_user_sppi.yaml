@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: Services Producer Price Index (SPPI)
-  version: 1.0.0
+  version: 1.0.1
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -24,7 +24,7 @@ paths:
       - name: financial_year
         in: query
         description: >
-          Financial year YYYY-YY. Available 2023-24, 2024-25, 2025-26, 2026-27. 2026-27 has only Q1 (provisional). Comma-separated for multiple values.
+          Financial year YYYY-YY. Available 2023-24, 2024-25, 2025-26, 2026-27. 2026-27 has Q1 (provisional) and Q2. Comma-separated for multiple values.
         schema:
           type: string
           pattern: ^\d{4}-\d{2}(,\d{4}-\d{2})*$
@@ -38,7 +38,7 @@ paths:
       - name: limit
         in: query
         description: >
-          Records per page (default 10). 10 services x 4 years x 4 quarters is about 130 records, so use 100+ for everything.
+          Records per page (default 10, maximum 100; larger values return 400). The table has about 140 records, so use limit=100 with page=1 and page=2 for everything.
         schema:
           type: integer
           pattern: ^\d+$

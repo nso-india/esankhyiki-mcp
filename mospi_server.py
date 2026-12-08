@@ -145,6 +145,24 @@ DATASET_SWAGGER = {
     "SPPI": ("swagger_user_sppi.yaml", "/api/sppi/get-records"),
     "IRRIGATION": ("swagger_user_irrigation.yaml", "/api/irrigation/getIrrigationData")
 }
+# PLFS indicator codes that are not offered (not shown on the MoSPI portal).
+# Their rows may still exist in the DB, but the server never lists, describes or serves them.
+PLFS_HIDDEN_INDICATORS = {5}
+
+
+def _plfs_hidden_error(indicator_code) -> Optional[dict]:
+    """Error dict if indicator_code is a hidden PLFS indicator, else None."""
+    try:
+        code = int(str(indicator_code).split(",")[0])
+    except (TypeError, ValueError):
+        return None
+    if code in PLFS_HIDDEN_INDICATORS:
+        return {
+            "error": f"PLFS indicator_code={code} is not available.",
+            "suggestion": "Annual PLFS indicators are 1, 2, 3, 4, 6, 7, 8. "
+                          "Call get_indicators(dataset='PLFS') for the list.",
+        }
+    return None
 
 # Datasets that require indicator_code in get_data
 DATASETS_REQUIRING_INDICATOR = [
@@ -301,6 +319,21 @@ def transform_filters(filters: Dict[str, Any]) -> Dict[str, str]:
             v = int(v)
         result[k] = str(v)
     return result
+
+# Datasets whose API ignores the year filter (interim, until the API applies it):
+# dataset -> (filter name, row field, API max limit). get_data fetches every page
+# and keeps only the rows of the requested years.
+YEAR_FILTER_WORKAROUND = {
+    "SPPI": ("financial_year", "financial_year", 100),
+    "BMW": ("year", "year", 200),
+}
+
+
+def _normalize_year(value: str) -> str:
+    """'2026-2027', '2026/27', 'FY 2026-27' -> '2026-27'; anything else (e.g. '2016') unchanged."""
+    v = value.strip()
+    m = re.match(r"^(?:FY\s*)?(\d{4})\s*[-/]\s*(\d{2}|\d{4})$", v, re.IGNORECASE)
+    return f"{m.group(1)}-{m.group(2)[-2:]}" if m else v
 
 # All-India state code per dataset (datasets without one are not listed).
 ALL_INDIA_CODE = {
@@ -557,7 +590,7 @@ def get_indicators(
     and GENDER covers 154 indicators across health, education, labor, and crime.
 
     For PLFS and ASUSE, indicators are grouped by frequency_code:
-      - PLFS frequency_code=1 (Annual): 8 indicators including wages (5 is Agriculture Years only)
+      - PLFS frequency_code=1 (Annual): 7 indicators (codes 1-4, 6-8) including wages
       - PLFS frequency_code=2 (Quarterly): indicators 1-4 only
       - PLFS frequency_code=3 (Monthly): indicators 1-3 only
       frequency_code selects the indicator set, not time granularity.
@@ -816,6 +849,9 @@ def get_metadata(
         elif dataset == "PLFS":
             if indicator_code is None:
                 return {"error": "indicator_code is required for PLFS"}
+            hidden = _plfs_hidden_error(indicator_code)
+            if hidden:
+                return hidden
 
             filters = mospi.get_plfs_filters(indicator_code=indicator_code, frequency_code=frequency_code or 1)
 
@@ -825,9 +861,9 @@ def get_metadata(
                 "api_params": get_swagger_param_definitions("PLFS"),
                 "parameter_notes": "frequency_code selects the indicator set, not time granularity. "
                          "indicator_code accepts a single integer only; comma-separated values cause a 500 error. "
-                         "frequency_code=1 (Annual: Agriculture Years 2017-18 to 2023-24 with year_type_code=1, calendar years 'PLFS 2022' to 'PLFS 2025' with year_type_code=2; indicator_code=5 has Agriculture Years only): indicators 1=LFPR, 2=WPR, 3=UR, "
-                         "4=Worker distribution, 5=Employment conditions, 6=Salaried wages, 7=Casual wages, "
-                         "8=Self-employment earnings. Year format: YYYY-YY (e.g. 2023-24) for Agriculture Years (year_type_code=1); for calendar years pass YYYY or 'PLFS YYYY' - both work, the server converts to 'PLFS YYYY'. "
+                         "frequency_code=1 (Annual: Agriculture Years 2017-18 to 2023-24 with year_type_code=1, calendar years 'PLFS 2022' to 'PLFS 2025' with year_type_code=2): 7 indicators 1=LFPR, 2=WPR, 3=UR, "
+                         "4=Worker distribution, 6=Salaried wages, 7=Casual wages, "
+                         "8=Self-employment earnings (code 5 is not available). Year format: YYYY-YY (e.g. 2023-24) for Agriculture Years (year_type_code=1); for calendar years pass YYYY or 'PLFS YYYY' - both work, the server converts to 'PLFS YYYY'. "
                          "frequency_code=2 (Quarterly bulletin, calendar years 2018 to 2026): indicators 1-4 only. "
                          "Quarterly 2018-2024 is Urban only (sector_code=2); Rural (1) and Rural+Urban (3) start in 2025. "
                          "Year format: plain YYYY (e.g. 2024). quarter_code: 2=JUL-SEP, 3=OCT-DEC, 4=JAN-MAR, 5=APR-JUN "
@@ -1172,7 +1208,8 @@ def get_metadata(
             result["api_params"] = get_swagger_param_definitions("BMW")
             result["parameter_notes"] = (
                 "BMW (Bio Medical Waste, 2016-2024, Kg/Day) has no survey_code. "
-                "year is plain YYYY. state_code 1-36; there is no All India code."
+                "year is plain YYYY (comma-separated allowed). state_code 1-36; there is no All India code. "
+                "Pass one indicator_code at a time (1 or 2); comma-separated indicator_code is not supported."
             )
             result["next_step"] = _next
             return _check_empty_metadata(result, dataset, indicator_code=indicator_code)
@@ -1187,7 +1224,7 @@ def get_metadata(
                 "SPPI (Services Producer Price Index) has no separate indicator list. "
                 "Pass the service code (sppi_code 1-10) as indicator_code to get its filters. "
                 "In get_data use sppi_code. financial_year is YYYY-YY; quarter_code 1-4 = Q1-Q4. "
-                "2026-27 has only Q1 (provisional); sppi_code=10 (Air Passenger) has data only from 2025-26."
+                "2026-27 has Q1 (provisional) and Q2; sppi_code=10 (Air Passenger) has data only from 2025-26."
             )
             return _check_empty_metadata(result, dataset, sppi_code=indicator_code)
         
@@ -1387,6 +1424,27 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
     # SPPI uses sppi_code but accept indicator_code for consistency
     if dataset == "SPPI" and "indicator_code" in transformed_filters:
         transformed_filters["sppi_code"] = transformed_filters.pop("indicator_code")
+        
+    # SPPI: the API needs sppi_code (400 without it)
+    if dataset == "SPPI" and not transformed_filters.get("sppi_code"):
+        transformed_filters["sppi_code"] = "1,2,3,4,5,6,7,8,9,10"
+
+    # BMW: a comma-separated indicator_code gives 500 upstream
+    if dataset == "BMW" and "," in transformed_filters.get("indicator_code", ""):
+        return {
+            "error": "BMW accepts one indicator_code at a time (1 or 2).",
+            "suggestion": "Call get_data once with indicator_code=1 and once with indicator_code=2.",
+        }
+
+    # SPPI/BMW: the API ignores the year filter; take it out here and filter the rows after the call
+    year_filter = None
+    if dataset in YEAR_FILTER_WORKAROUND:
+        param, field, max_limit = YEAR_FILTER_WORKAROUND[dataset]
+        if transformed_filters.get(param):
+            years = {_normalize_year(y) for y in transformed_filters.pop(param).split(",") if y.strip()}
+            year_filter = (field, years)
+            transformed_filters["limit"] = str(max_limit)
+            transformed_filters["page"] = "1"
 
     # NSS76/NSS80 require survey_code; auto-derive from indicator_code if not supplied
     if dataset == "NSS76" and "survey_code" not in transformed_filters:
@@ -1448,6 +1506,9 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
     plfs_year_changes = {}
     plfs_year_candidates = []
     if dataset == "PLFS":
+        hidden = _plfs_hidden_error(transformed_filters.get("indicator_code"))
+        if hidden:
+            return hidden
         if transformed_filters.get("year", "").strip().lower() == "all":
             # Explicit opt-out: return every available year
             transformed_filters.pop("year")
@@ -1489,6 +1550,32 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
             "3) Comma-separated values where only single values are accepted (e.g. PLFS indicator_code)."
         )
         result["suggestion"] = f"Call get_indicators(dataset='{dataset}') to check valid codes, then get_metadata() for filter values."
+
+    # SPPI/BMW: fetch the remaining pages (limit is capped) and keep only the requested years
+    if year_filter and isinstance(result, dict) and isinstance(result.get("data"), list):
+        total_pages = (result.get("meta_data") or {}).get("totalPages") or 1
+        for p in range(2, int(total_pages) + 1):
+            transformed_filters["page"] = str(p)
+            nxt = mospi.get_data(api_dataset, transformed_filters)
+            if isinstance(nxt, dict) and isinstance(nxt.get("data"), list):
+                result["data"].extend(nxt["data"])
+        field, years = year_filter
+        rows = [r for r in result["data"] if str(r.get(field)) in years]
+        result["data"] = rows
+        result["meta_data"] = {"page": 1, "totalRecords": len(rows), "totalPages": 1, "recordPerPage": len(rows)}
+        if not rows:
+            result["msg"] = "No Data Found"
+    
+    # SPPI: drop empty rows (Air Passenger before 2025-26) and correct totalRecords
+    if dataset == "SPPI" and isinstance(result, dict) and isinstance(result.get("data"), list):
+        rows = [r for r in result["data"] if r.get("index") is not None]
+        removed = len(result["data"]) - len(rows)
+        meta = result.get("meta_data")
+        if removed and isinstance(meta, dict) and isinstance(meta.get("totalRecords"), int):
+            meta["totalRecords"] -= removed
+        if not rows and result["data"]:
+            result["msg"] = "No Data Found"
+        result["data"] = rows
 
     # If no data found, hint to retry with different filters
     if isinstance(result, dict) and result.get("msg") == "No Data Found":
@@ -1562,8 +1649,8 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
         "datasets": {
             "PLFS": {
                 "name": "Periodic Labour Force Survey",
-                "description": "8 indicators covering labor market dynamics: Labour Force Participation Rate (LFPR), Worker Population Ratio (WPR), Unemployment Rate (UR), worker distribution by sector/industry (including industry, NIC division and NCO division breakdowns), employment conditions for regular wage employees, and earnings data across three employment types-regular wages, casual labor, and self-employment.",
-                "use_for": "Jobs, unemployment, wages, workforce participation, employment conditions"
+                "description": "7 indicators covering labor market dynamics: Labour Force Participation Rate (LFPR), Worker Population Ratio (WPR), Unemployment Rate (UR), worker distribution by sector/industry (including industry, NIC division and NCO division breakdowns) and earnings data across three employment types-regular wages, casual labor, and self-employment.",
+                "use_for": "Jobs, unemployment, wages, workforce participation"
             },
             "CPI": {
                 "name": "Consumer Price Index",
@@ -1717,12 +1804,12 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "BMW": {
                 "name": "BMW (Bio Medical Waste)",
-                "description": "2 indicators on bio medical waste, state-wise (36 states/UTs), annual 2016-2024, in Kg/Day: waste generated, and waste treated and disposed. Filters: indicator_code, year (YYYY), state_code.",
+                "description": "2 indicators on bio medical waste, state-wise (36 states/UTs), annual 2016-2024, in Kg/Day: waste generated, and waste treated and disposed. Filters: indicator_code (1 or 2, one at a time), year (YYYY, comma-separated allowed), state_code.",
                 "use_for": "Bio medical waste generation, treatment and disposal, state-wise hospital and healthcare waste statistics",
             },
             "SPPI": {
                 "name": "SPPI (Services Producer Price Index)",
-                "description": "10 services of quarterly Services Producer Price Index, FY 2023-24 to 2026-27 (latest quarter provisional): securities transaction, banking (price and contribution), pension fund management, insurance, telecom, railway (total, freight, passenger) and air passenger. Filters: sppi_code (1-10), financial_year (YYYY-YY), quarter_code (1-4).",
+                "description": "10 services of quarterly Services Producer Price Index, FY 2023-24 to 2026-27 (2026-27 has Q1, provisional, and Q2).: securities transaction, banking (price and contribution), pension fund management, insurance, telecom, railway (total, freight, passenger) and air passenger. Filters: sppi_code (1-10), financial_year (YYYY-YY), quarter_code (1-4).",
                 "use_for": "Services price inflation, producer prices of banking, insurance, telecom, railway and air passenger services, quarterly services price index trends",
             },
             "IRRIGATION": {
