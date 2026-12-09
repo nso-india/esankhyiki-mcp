@@ -335,6 +335,14 @@ def _normalize_year(value: str) -> str:
     m = re.match(r"^(?:FY\s*)?(\d{4})\s*[-/]\s*(\d{2}|\d{4})$", v, re.IGNORECASE)
     return f"{m.group(1)}-{m.group(2)[-2:]}" if m else v
 
+def _isp_sector_codes() -> tuple:
+    """(All-India ISP code, other broad_sub_sector codes), read from the ISP filter API (cached)."""
+    meta = _cached(("ISP", "filters"), lambda: mospi.get_isp_filters(frequency_code=2, base_year="2024-25"))
+    codes = [str(d["broad_sub_sector_code"]) for d in _iter_dicts(meta) if "broad_sub_sector_code" in d]
+    all_india = _codes_named(meta, "broad_sub_sector_code", {"all india isp", "all india"})
+    ai = all_india[0] if all_india else None
+    return ai, sorted((c for c in set(codes) if c != ai), key=int)
+
 # All-India state code per dataset (datasets without one are not listed).
 ALL_INDIA_CODE = {
     "PLFS": "99", "ASI": "99", "NFHS": "99", "GENDER": "99",
@@ -414,6 +422,28 @@ def _cpi_groups_under_division(base_year: str) -> Dict[str, dict]:
             if "group_code" in d and "division_code" in d
             and "class_code" not in d and "sub_class_code" not in d}
 
+def _sppi_latest_period() -> Optional[tuple]:
+    """(latest financial_year, its quarters) read from the SPPI data (cached), so new quarters need no code change."""
+    def fetch():
+        rows, page = [], 1
+        while True:
+            res = mospi.get_data("SPPI", {"sppi_code": "1,2,3,4,5,6,7,8,9,10", "limit": "100", "page": str(page)})
+            if not isinstance(res, dict) or not isinstance(res.get("data"), list):
+                return res if isinstance(res, dict) else {"error": "unexpected SPPI response"}
+            rows.extend(res["data"])
+            if page >= int((res.get("meta_data") or {}).get("totalPages") or 1):
+                return {"data": rows}
+            page += 1
+
+    meta = _cached(("SPPI", "periods"), fetch)
+    rows = [r for r in meta.get("data", []) if isinstance(r, dict)
+            and r.get("index") is not None and r.get("financial_year")]
+    if not rows:
+        return None
+    latest = max(str(r["financial_year"]) for r in rows)
+    quarters = sorted({str(r["quarter"]) for r in rows
+                       if str(r["financial_year"]) == latest and r.get("quarter")})
+    return latest, quarters
 
 _ALL_INDIA_WORDS = {"all", "all india", "all_india", "allindia", "india", "national"}
 _STATE_PARAMS = ("state_code", "state_ut_code", "state")
@@ -593,6 +623,8 @@ def get_indicators(
       - PLFS frequency_code=1 (Annual): 7 indicators (codes 1-4, 6-8) including wages
       - PLFS frequency_code=2 (Quarterly): indicators 1-4 only
       - PLFS frequency_code=3 (Monthly): indicators 1-3 only
+      - ASUSE frequency_code=1 (Annual): 42 indicators (codes 1-39, 56, 59, 60)
+      - ASUSE frequency_code=2 (Quarterly): 8 indicators (codes 40-42, 46-50)
       frequency_code selects the indicator set, not time granularity.
 
     Step 2 of: list_datasets -> get_indicators -> get_metadata -> get_data
@@ -662,6 +694,8 @@ def get_indicators(
     if dataset == "PLFS":
         # Return only the requested frequency's indicator set (was ignored before)
         result = mospi.get_plfs_indicators(frequency_code=frequency_code)
+    elif dataset == "ASUSE":
+        result = mospi.get_asuse_indicators(frequency_code=frequency_code)
     else:
         result = indicator_methods[dataset]()
     result = enrich_indicators(result, dataset)
@@ -717,7 +751,7 @@ def get_metadata(
                         NFHS, ENVSTATS, RBI, NSS77, NSS78, NSS76, NSS75E, NSS79, CPIALRL, HCES, TUS, EC, UDISE, MNRE, NSS80, NSS73, NSS74, NSS71, NSS72, NSS72T, BMW, SPPI (service code 1-10, as sppi_code), IRRIGATION.
                         Not applicable for: CPI, IIP, ISP, ASI, WPI.
                         For RBI, this maps to sub_indicator_code internally.
-        state_code: For NAS only - required when indicator_code is 23-34
+        state_code: For NAS only - required when indicator_code is 23-31, 33, 34
                     (state-level GSDP/NSDP/GSVA family). Values 01-37, where
                     37 = All-India aggregate.For other datasets pass state_code="all_india"; the numeric code differs by dataset. Comma separated for multiple
                     states. Not applicable when frequency_code=2 (Quarterly) -
@@ -815,13 +849,16 @@ def get_metadata(
             result["next_step"] = _next
             result["parameter_notes"] = (
                 "Index of Service Production (ISP) measures output in India's formal "
-                "services sector. base_year='2024-25' (current). "
+                "services sector. It is published on an experimental (trial) basis; the 22 "
+                "sub-sectors cover about 78.4% of services GVA. base_year='2024-25' (current). "
                 "frequency_code: 1=Yearly, 2=Monthly (default). "
                 "year uses financial year format YYYY-YY (e.g. 2025-26, 2026-27). "
                 "month_code (Indian FY): 1=April ... 12=March; use only when frequency_code=2. "
-                "type_code: 1=General, 2=Broad Sub Sector. "
-                "broad_sub_sector_code: 1-19 sub-sectors. "
-                "Optional: broad_sub_sector_category_code, nic_2_digit_code."
+                "broad_sub_sector_code: 1-22 are the sub-sectors; 23 is the overall All-India ISP. "
+                "type_code 1 (General) is mapped to code 23 and 2 (Broad Sub Sector) to codes 1-22. "
+                "year accepts comma-separated values (e.g. '2026-27,2025-26'). "
+                "Monthly 2025-26 has no growth_rate (no 2024-25 monthly base). "
+                "broad_sub_sector_category_code and nic_2_digit_code have no data yet."
             )
             result["base_year_coverage"] = (
                 f"Current base_year='{by}', frequency_code={fc}. "
@@ -902,8 +939,9 @@ def get_metadata(
             result["api_params"] = get_swagger_param_definitions("NAS")
             result["parameter_notes"] = (
                 "base_year='2011-12' supports series Current and Back; base_year='2022-23' supports Current only. "
-                "indicator_code accepts comma-separated values in get_data (1-34). "
-                "Codes 1-22 are national-level; 23-34 are state-level and require state_code. "
+                "indicator_code accepts comma-separated values in get_data (1-31, 33, 34; code 32 is not offered). "
+                "Codes 1-22 are national-level; 23-31, 33 and 34 are state-level, require state_code "
+                "and exist only in base_year='2011-12'. 33/34 are the state-level Taxes/Subsidies on Products (national: 3/4). "
                 "New filter: account_code (01-02) for applicable indicators. "
                 "Filter metadata API uses frequency_code 1=Annually, 2=Quarterly; "
                 "get_data accepts 'Annually'/'Quarterly' (or 1/2)."
@@ -1220,11 +1258,16 @@ def get_metadata(
             result = mospi.get_sppi_filters(sppi_code=indicator_code)
             result["api_params"] = get_swagger_param_definitions("SPPI")
             result["next_step"] = _next
+            period = _sppi_latest_period()
+            latest_txt = (f"Latest data available: {period[0]} ({', '.join(period[1])}). " if period else "")
             result["parameter_notes"] = (
-                "SPPI (Services Producer Price Index) has no separate indicator list. "
+                "SPPI (Services Producer Price Index), base year 2022-23, compiled by the "
+                "Office of the Economic Adviser (OEA), DPIIT. It has no separate indicator list. "
                 "Pass the service code (sppi_code 1-10) as indicator_code to get its filters. "
                 "In get_data use sppi_code. financial_year is YYYY-YY; quarter_code 1-4 = Q1-Q4. "
-                "2026-27 has Q1 (provisional) and Q2; sppi_code=10 (Air Passenger) has data only from 2025-26."
+                + latest_txt +
+                "Recent quarters may be provisional and revised in later releases; the API does not return a provisional/final flag. "
+                "sppi_code=10 (Air Passenger) has data only from 2025-26."
             )
             return _check_empty_metadata(result, dataset, sppi_code=indicator_code)
         
@@ -1425,6 +1468,20 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
     if dataset == "SPPI" and "indicator_code" in transformed_filters:
         transformed_filters["sppi_code"] = transformed_filters.pop("indicator_code")
         
+    # ISP: type_code is empty in the DB, so filtering on it returns nothing. Map it to sectors instead:
+    # 1 (General) = the overall All-India ISP sector, 2 (Broad Sub Sector) = all the other sectors.
+    isp_type_note = None
+    if dataset == "ISP" and transformed_filters.get("type_code"):
+        tc = transformed_filters.pop("type_code").strip()
+        if not transformed_filters.get("broad_sub_sector_code"):
+            all_india, sectors = _isp_sector_codes()
+            if tc == "1" and all_india:
+                transformed_filters["broad_sub_sector_code"] = all_india
+            elif tc == "2" and sectors:
+                transformed_filters["broad_sub_sector_code"] = ",".join(sectors)
+        isp_type_note = (f"type_code={tc} is not stored in the data; broad_sub_sector_code="
+                         f"{transformed_filters.get('broad_sub_sector_code', 'all')} was used instead.")
+        
     # SPPI: the API needs sppi_code (400 without it)
     if dataset == "SPPI" and not transformed_filters.get("sppi_code"):
         transformed_filters["sppi_code"] = "1,2,3,4,5,6,7,8,9,10"
@@ -1577,6 +1634,14 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
             result["msg"] = "No Data Found"
         result["data"] = rows
 
+    # ISP: sector names carry stray spaces/newlines in the DB ("All India ISP\n"); clean them
+    if dataset == "ISP" and isinstance(result, dict) and isinstance(result.get("data"), list):
+        for r in result["data"]:
+            if isinstance(r, dict) and isinstance(r.get("broad_sub_sector"), str):
+                r["broad_sub_sector"] = " ".join(r["broad_sub_sector"].split())
+        if isp_type_note:
+            result["type_code_note"] = isp_type_note
+
     # If no data found, hint to retry with different filters
     if isinstance(result, dict) and result.get("msg") == "No Data Found":
         result["troubleshooting"] = (
@@ -1664,7 +1729,7 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "ISP": {
                 "name": "Index of Service Production",
-                "description": "Index measuring short-term changes in formal services sector output. Base year 2024-25. frequency_code: 1=Yearly, 2=Monthly. year in YYYY-YY financial year format. month_code uses Indian FY (1=April ... 12=March). Covers 19 broad sub-sectors (~60% of services GVA). Optional filters: type_code, broad_sub_sector_category_code, nic_2_digit_code. Counterpart to IIP for the services sector.",
+                "description": "Trial index (experimental). Index of Service Production, base year 2024-25. 22 broad sub-sectors (codes 1-22) covering about 78% of services GVA, plus an overall All-India index (broad_sub_sector_code 23). frequency_code: 1=Yearly, 2=Monthly. year in YYYY-YY financial year format. month_code uses Indian FY (1=April ... 12=March). Optional filters: month_code, broad_sub_sector_code. Counterpart to IIP for the services sector.",
                 "use_for": "Services production index, services sector growth, monthly services output, trade/transport/telecom/real estate sub-sector indices, formal services sector activity"
             },
             "ASI": {
@@ -1674,7 +1739,7 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "NAS": {
                 "name": "National Accounts Statistics",
-                "description": "22 national annual/quarterly indicators (GDP, GVA, consumption, capital formation, trade, national income, savings, growth rates) plus 12 state-level indicators (23-34: GSDP, NSDP, GSVA, Per Capita NSDP/GSDP, Taxes/Subsidies on Products, and their growth rates) requiring state_code. base_year='2011-12' supports Current and Back series; base_year='2022-23' supports Current only. indicator_code accepts comma-separated values. account_code (01-02) filter added for applicable indicators. State-level indicators (23-34) are Annual-only.",
+                "description": "22 national annual/quarterly indicators (GDP, GVA, consumption, capital formation, trade, national income, savings, growth rates) plus 11 state-level indicators (codes 23-31, 33, 34: GSDP, NSDP, GSVA, Per Capita NSDP/GSDP, state-level Taxes/Subsidies on Products, and their growth rates) requiring state_code and base_year='2011-12'. base_year='2011-12' supports Current and Back series; base_year='2022-23' supports Current only. indicator_code accepts comma-separated values. account_code (01-02) filter added for applicable indicators. State-level indicators (23-31, 33, 34) are Annual-only.",
                 "use_for": "GDP, economic growth, national income, sectoral contribution, macro analysis"
             },
             "WPI": {
@@ -1694,7 +1759,7 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "ASUSE": {
                 "name": "Annual Survey of Unincorporated Enterprises",
-                "description": "35 annual + 15 quarterly indicators on informal sector enterprises. Annual (frequency_code=1): establishment counts, ownership patterns, operational characteristics, digital adoption, registration status, worker composition, GVA. Quarterly (frequency_code=2): percentage of market establishments, hired worker establishments, proprietary establishments, worker counts. Use frequency_code=2 for quarterly/recent data.",
+                "description": "42 annual + 8 quarterly indicators on informal sector enterprises. Annual (frequency_code=1, codes 1-39, 56, 59, 60): establishment counts, ownership patterns, operational characteristics, digital adoption, registration status, worker composition, GVA, MSME status, outstanding loans. Quarterly (frequency_code=2, codes 40-42, 46-50): percentage of market establishments, hired worker establishments, proprietary establishments, worker shares and counts. Use frequency_code=2 for quarterly/recent data.",
                 "use_for": "Informal sector, unincorporated enterprises, small businesses, self-employment, MSME statistics, market establishments"
             },
             "GENDER": {
@@ -1809,7 +1874,7 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "SPPI": {
                 "name": "SPPI (Services Producer Price Index)",
-                "description": "10 services of quarterly Services Producer Price Index, FY 2023-24 to 2026-27 (2026-27 has Q1, provisional, and Q2).: securities transaction, banking (price and contribution), pension fund management, insurance, telecom, railway (total, freight, passenger) and air passenger. Filters: sppi_code (1-10), financial_year (YYYY-YY), quarter_code (1-4).",
+                "description": "10 services of the quarterly Services Producer Price Index (base year 2022-23), compiled by the Office of the Economic Adviser (OEA), DPIIT. Data from FY 2023-24; get_metadata(dataset='SPPI', indicator_code=N) gives the latest year and quarter. Recent quarters may be provisional and revised. Services: securities transaction, banking (price and contribution), pension fund management, insurance, telecom, railway (total, freight, passenger) and air passenger. Filters: sppi_code (1-10), financial_year (YYYY-YY), quarter_code (1-4).",
                 "use_for": "Services price inflation, producer prices of banking, insurance, telecom, railway and air passenger services, quarterly services price index trends",
             },
             "IRRIGATION": {

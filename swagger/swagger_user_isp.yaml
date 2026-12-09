@@ -2,7 +2,7 @@ openapi: 3.0.1
 
 info:
   title: API for Index of Service Production (ISP)
-  version: 1.0.0
+  version: 1.0.1
 
 servers:
   - url: https://api.mospi.gov.in/
@@ -21,7 +21,8 @@ paths:
 
       description: >
         API to fetch Index of Service Production (ISP) data measuring short-term
-        changes in formal services sector output. Base year 2024-25.
+        changes in formal services sector output. Base year 2024-25. Published on an
+        experimental (trial) basis; 22 sub-sectors cover about 78.4% of services GVA.
 
         Optional filters:
         base_year, frequency_code, year, month_code, type_code,
@@ -88,15 +89,16 @@ paths:
             enum:
               - 1
               - 2
-          description: "1=General, 2=Broad Sub Sector."
+          description: "1=General (overall All-India ISP), 2=Broad Sub Sector (codes 1-22). Not stored in the data; the MCP server maps 1 to broad_sub_sector_code 23 and 2 to codes 1-22."
 
         - in: query
           name: broad_sub_sector_code
           schema:
             type: integer
           description: >
-            Broad sub-sector code (1-19). Covers wholesale/retail trade, transport,
-            telecom, banking, insurance, real estate, IT, professional services, etc.
+            Broad sub-sector code 1-22 (wholesale/retail trade, repair, accommodation, transport,
+            telecom, banking, insurance, real estate, IT, professional services, health, education,
+            public administration, etc.). 23 = overall All-India ISP. Comma-separated for multiple values.
 
         - in: query
           name: broad_sub_sector_category_code

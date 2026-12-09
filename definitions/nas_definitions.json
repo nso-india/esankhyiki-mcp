@@ -156,13 +156,13 @@
   },
   {
     "indicator_code": 33,
-    "name": "Taxes on Products",
-    "description": "Taxes on Products"
+    "name": "Taxes on Products (state level)",
+    "description": "Taxes on Products at state level (base year 2011-12). Requires state_code. For the national figure use indicator_code 3."
   },
   {
     "indicator_code": 34,
-    "name": "Subsidies on Products",  
-    "description": "Subsidies on Products"
+    "name": "Subsidies on Products (state level)",
+    "description": "Subsidies on Products at state level (base year 2011-12). Requires state_code. For the national figure use indicator_code 4."
   }
   
 ]

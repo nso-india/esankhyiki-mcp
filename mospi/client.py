@@ -437,11 +437,11 @@ class MoSPI:
         result["_note"] = (
             "NAS requires base_year in get_metadata and get_data. "
             "Available base years: '2022-23' (latest, Current series only) and '2011-12' (Current and Back series). "
-            "indicator_code accepts comma-separated values (1-34). "
+            "indicator_code accepts comma-separated values (1-31, 33, 34; code 32 is not offered). "
             "Codes 1-22 are national-level indicators (no state_code needed). "
-            "Codes 23-34 are state-level indicators and require state_code "
+            "Codes 23-31, 33 and 34 are state-level indicators and require state_code "
             "(01-37, where 37 = All-India aggregate). "
-            "State-level indicators (23-34) are Annual-only — no Quarterly data exists for them. "
+            "State-level indicators (23-31, 33, 34) are Annual-only — no Quarterly data exists for them. "
             "account_code (01-02) applies to indicators that expose account dimensions. "
             "get_data frequency_code: 'Annually' or 'Quarterly' (filter API uses 1=Annually, 2=Quarterly). "
             "Indicator list served from bundled definitions because getNasIndicatorList was unavailable."
@@ -478,11 +478,11 @@ class MoSPI:
             result["_note"] = (
                 "NAS requires base_year in get_metadata and get_data. "
                 "Available base years: '2022-23' (latest, Current series only) and '2011-12' (Current and Back series). "
-                "indicator_code accepts comma-separated values (1-34). "
+                "indicator_code accepts comma-separated values (1-31, 33, 34; code 32 is not offered). "
                 "Codes 1-22 are national-level indicators (no state_code needed). "
-                "Codes 23-34 are state-level indicators and require state_code"
+                "Codes 23-31, 33 and 34 are state-level indicators and require state_code "
                 "(01-37, where 37 = All-India aggregate). "
-                "State-level indicators (23-34) are Annual-only — no Quarterly data exists for them. "
+                "State-level indicators (23-31, 33, 34) are Annual-only — no Quarterly data exists for them. "
                 "account_code (01-02) applies to indicators that expose account dimensions. "
                 "get_data frequency_code: 'Annually' or 'Quarterly' (filter API uses 1=Annually, 2=Quarterly)."
             )
@@ -507,12 +507,12 @@ class MoSPI:
                 - 1-22: national-level indicators. Available on Annual; only a
                   subset (1, 2, 5, 9, 10, 11, 12, 13, 14, 15, 21, 22) have
                   Quarterly data.
-                - 23-34: state-level indicators (GSDP, NSDP, GSVA, etc.).
+                - 23-31, 33, 34: state-level indicators (GSDP, NSDP, GSVA, etc.).
                   Annual frequency only — no Quarterly data exists.
                   Requires state_code.
             base_year: Base year - "2022-23" (latest) or "2011-12"
             state_code: State code (01-37, where 37 = All-India). Required when
-                indicator_code is 23-34. Comma separated for multiple values.
+                indicator_code is 23-31, 33, 34. Comma separated for multiple values.
                     Not applicable when frequency_code=2 (Quarterly).
             """
         params = {
@@ -546,11 +546,11 @@ class MoSPI:
                 {
                     "name": "Index of Service Production (ISP)",
                     "description": (
-                        "Monthly index measuring short-term changes in formal services "
-                        "sector output. Counterpart to IIP for services. Base year 2024-25. "
-                        "Covers 19 sub-sectors (~60% of services GVA) including wholesale "
-                        "and retail trade, transport, telecommunications, real estate, "
-                        "professional services, and more."
+                        "Trial (experimental) monthly index measuring short-term changes in formal "
+                        "services sector output. Counterpart to IIP for services. Base year 2024-25. "
+                        "Covers 22 sub-sectors (codes 1-22, about 78.4% of services GVA) plus an "
+                        "overall All-India index (code 23), including wholesale and retail trade, "
+                        "transport, telecommunications, real estate, professional services, and more."
                     ),
                 }
             ],
@@ -780,26 +780,40 @@ class MoSPI:
         except requests.RequestException as e:
             return {"error": str(e), "statusCode": False}
 
-    def get_asuse_indicators(self, frequency_code: int = 1) -> Dict[str, Any]:
-        """Fetch list of ASUSE indicators grouped by frequency_code.
+    def get_asuse_indicators(self, frequency_code: Optional[int] = None) -> Dict[str, Any]:
+        """Fetch ASUSE indicators grouped by frequency_code (only the given one, if passed).
+
+        Lists come from the indicator-list API (active indicators in the DB), so counts
+        are not hard-coded. At present: Annual = 42 (1-39, 56, 59, 60), Quarterly = 8 (40-42, 46-50).
 
         Args:
-            frequency_code: 1=Annually, 2=Quarterly (ignored - fetches both)
+            frequency_code: 1=Annual, 2=Quarterly. None returns both sets.
         """
         url = f"{self.base_url}/api/asuse/getAsuseIndicatorListByFrequency"
+        frequencies = [(1, "Annual"), (2, "Quarterly")]
+        if frequency_code is not None:
+            frequencies = [f for f in frequencies if f[0] == frequency_code]
+            if not frequencies:
+                return {"error": f"frequency_code={frequency_code} is not valid for ASUSE (1=Annual, 2=Quarterly).",
+                        "statusCode": False}
         result = {}
         try:
-            for fc, label in [(1, "Annual"), (2, "Quarterly")]:
+            for fc, label in frequencies:
                 response = self.session.get(url, params={"frequency_code": fc}, timeout=30)
                 response.raise_for_status()
-                data = response.json()
-                result[f"frequency_code_{fc}_{label}"] = data.get("data", [])
+                indicators = response.json().get("data", []) or []
+                indicators.sort(key=lambda i: int(i.get("indicator_code") or 0))
+                result[f"frequency_code_{fc}_{label}"] = indicators
             return {
                 "indicators_by_frequency": result,
-                "_note": "frequency_code=1 (Annual) has 35 indicators on establishment details, ownership, workers, GVA. "
-                         "frequency_code=2 (Quarterly) has 15 indicators including market establishments, worker counts. "
+                "indicator_count": {k: len(v) for k, v in result.items()},
+                "_note": "Each frequency_code has its own indicator set (see indicators_by_frequency and indicator_count). "
+                         "frequency_code=1 (Annual): establishment details, ownership, workers, GVA, MSME status, outstanding loans. "
+                         "frequency_code=2 (Quarterly): percentage of market, hired-worker and proprietary establishments, "
+                         "worker shares, and establishment and worker counts. "
                          "For RECENT data or quarterly breakdowns (Jan-Mar, Apr-Jun, etc.), use frequency_code=2. "
-                         "Pass the correct frequency_code in get_metadata() and get_data().",
+                         "Pass the same frequency_code to get_metadata(); get_data does not take frequency_code "
+                         "(the indicator_code already decides annual vs quarterly).",
                 "statusCode": True,
             }
         except requests.RequestException as e:
@@ -1852,7 +1866,9 @@ class MoSPI:
         ]
         return {
             "data": [{"code": i, "name": n} for i, n in enumerate(names, 1)],
-            "_note": "Quarterly index. 'code' is the sppi_code (1-10); pass it as sppi_code in get_data.",
+            "_note": "Quarterly index, base year 2022-23, compiled by the Office of the Economic Adviser (OEA), DPIIT. "
+                      "'code' is the sppi_code (1-10); pass it as sppi_code in get_data. "
+                      "Recent quarters may be provisional and revised in later releases.",
             "statusCode": True,
         }
 

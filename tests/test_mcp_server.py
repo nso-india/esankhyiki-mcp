@@ -553,6 +553,23 @@ async def test_get_metadata_plfs_monthly_coverage_from_api(mcp_target):
     cov = data.get("data_coverage", {})
     assert cov.get("year") and cov.get("month")
     assert "Sep 2026" not in data.get("parameter_notes", "")
+# ---------------------------------------------------------------------------
+# ASUSE (health check)
+# ---------------------------------------------------------------------------
+
+async def test_get_indicators_asuse_respects_frequency_code(mcp_target):
+    """get_indicators: ASUSE frequency_code returns only that set, with a matching indicator_count."""
+    annual = await call(mcp_target, "get_indicators", {"dataset": "ASUSE", "frequency_code": 1})
+    assert list(annual["indicators_by_frequency"]) == ["frequency_code_1_Annual"]
+    a_codes = [i["indicator_code"] for i in annual["indicators_by_frequency"]["frequency_code_1_Annual"]]
+    assert a_codes and annual["indicator_count"]["frequency_code_1_Annual"] == len(a_codes)
+
+    quarterly = await call(mcp_target, "get_indicators", {"dataset": "ASUSE", "frequency_code": 2})
+    assert list(quarterly["indicators_by_frequency"]) == ["frequency_code_2_Quarterly"]
+    q_codes = [i["indicator_code"] for i in quarterly["indicators_by_frequency"]["frequency_code_2_Quarterly"]]
+    assert q_codes and quarterly["indicator_count"]["frequency_code_2_Quarterly"] == len(q_codes)
+
+    assert not set(a_codes) & set(q_codes), "Annual and Quarterly sets overlap"
 
 
 # ---------------------------------------------------------------------------
@@ -598,3 +615,5 @@ async def test_get_data_cpi_default_base_year_2024(mcp_target):
     )
     assert "base_year_note" in data
     assert all(row.get("base_year") == "2024" for row in data.get("data", []))
+
+
