@@ -406,8 +406,8 @@ class MoSPI:
     # NAS Metadata Methods
     # =========================================================================
 
-    def _nas_indicators_fallback(self, upstream_error: str = "") -> Dict[str, Any]:
-        """Serve NAS indicator list from bundled definitions when upstream list API fails."""
+    def _nas_indicators_from_definitions(self) -> Dict[str, Any]:
+        """NAS indicator list from the bundled definitions/nas_definitions.json."""
         filepath = os.path.join(
             os.path.dirname(__file__), "..", "definitions", "nas_definitions.json"
         )
@@ -421,7 +421,7 @@ class MoSPI:
             }
             for d in definitions
         ]
-        result: Dict[str, Any] = {
+        return {
             "data": {
                 "indicator": indicators,
                 "base_year": [
@@ -430,52 +430,7 @@ class MoSPI:
                 ],
             },
             "statusCode": True,
-            "_source": "local_definitions_fallback",
-        }
-        if upstream_error:
-            result["_upstream_error"] = upstream_error
-        result["_note"] = (
-            "NAS requires base_year in get_metadata and get_data. "
-            "Available base years: '2022-23' (latest, Current series only) and '2011-12' (Current and Back series). "
-            "indicator_code accepts comma-separated values (1-31, 33, 34; code 32 is not offered). "
-            "Codes 1-22 are national-level indicators (no state_code needed). "
-            "Codes 23-31, 33 and 34 are state-level indicators and require state_code "
-            "(01-37, where 37 = All-India aggregate). "
-            "State-level indicators (23-31, 33, 34) are Annual-only — no Quarterly data exists for them. "
-            "account_code (01-02) applies to indicators that expose account dimensions. "
-            "get_data frequency_code: 'Annually' or 'Quarterly' (filter API uses 1=Annually, 2=Quarterly). "
-            "Indicator list served from bundled definitions because getNasIndicatorList was unavailable."
-        )
-        return result
-
-    def get_nas_indicators(self) -> Dict[str, Any]:
-        """Fetch list of all NAS indicators from MoSPI API."""
-        try:
-            response = self.session.get(
-                f"{self.base_url}/api/nas/getNasIndicatorList",
-                timeout=30
-            )
-            response.raise_for_status()
-            result = response.json()
-            # Upstream sometimes returns HTTP 200 with an error body and no data
-            if (
-                not isinstance(result, dict)
-                or result.get("error")
-                or result.get("statusCode") is False
-                or not result.get("data")
-            ):
-                upstream_err = (
-                    result.get("error") if isinstance(result, dict) else str(result)
-                )
-                return self._nas_indicators_fallback(str(upstream_err))
-
-            # Add base_year info for consistency with CPI workflow
-            if "data" in result and isinstance(result["data"], dict): 
-                result["data"]["base_year"] = [
-                    {"base_year": "2022-23"},
-                    {"base_year": "2011-12"},
-                ]   
-            result["_note"] = (
+            "_note": (
                 "NAS requires base_year in get_metadata and get_data. "
                 "Available base years: '2022-23' (latest, Current series only) and '2011-12' (Current and Back series). "
                 "indicator_code accepts comma-separated values (1-31, 33, 34; code 32 is not offered). "
@@ -485,10 +440,18 @@ class MoSPI:
                 "State-level indicators (23-31, 33, 34) are Annual-only — no Quarterly data exists for them. "
                 "account_code (01-02) applies to indicators that expose account dimensions. "
                 "get_data frequency_code: 'Annually' or 'Quarterly' (filter API uses 1=Annually, 2=Quarterly)."
-            )
-            return result
-        except requests.RequestException as e:
-            return self._nas_indicators_fallback(str(e))
+            ),
+        }
+
+    def get_nas_indicators(self) -> Dict[str, Any]:
+        """NAS indicator list.
+
+        Served from the bundled definitions, not from /api/nas/getNasIndicatorList:
+        that endpoint returns HTTP 500, and every call cost several seconds of retries
+        and put the raw upstream error into the tool response. The bundled list is the
+        curated one (code 32 is inactive; 33/34 are named as state-level).
+        """
+        return self._nas_indicators_from_definitions()
 
     def get_nas_filters(
         self,

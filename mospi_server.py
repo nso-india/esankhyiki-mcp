@@ -486,8 +486,11 @@ def resolve_all_india(dataset: str, filters: Dict[str, str]) -> Optional[str]:
                     f"it was mapped to {code} (All India in this base year).")
     clash = [p for p in parts if p in others and p != code]
     if clash:
-        return (f"{param}={','.join(clash)} is a state/UT code in {dataset}, not All India. "
-                + (f"All India is {code}." if code else "This dataset has no All-India row."))
+        # Informational only: the code is used as given (a state/UT in this dataset).
+        return (f"{param}={','.join(clash)} was used as a state/UT code of {dataset}; "
+                "All-India codes differ between datasets. "
+                + (f"For the All-India figure use {param}={code} or {param}='all_india'."
+                   if code else "This dataset has no All-India row."))
     return None
 
 # PLFS stores annual calendar years as "PLFS YYYY" but quarterly/monthly years as plain "YYYY".

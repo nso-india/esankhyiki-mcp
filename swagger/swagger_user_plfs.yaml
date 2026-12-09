@@ -1,7 +1,7 @@
   openapi: 3.0.1
   info:
     title: Periodic Labour Force Survey (PLFS)
-    version: 1.0.13
+    version: 1.0.14
   servers:
   - url: https://api.mospi.gov.in/
   tags:
@@ -61,7 +61,7 @@
           in: query
           description: >
             Only for frequency_code=3 (Monthly). Do NOT pass for Annual or Quarterly bulletin.
-            1-12 (Jan-Dec). Monthly data currently covers Apr-Dec 2025 and Jan-Feb, Apr-Sep 2026 (March 2026 / month_code=3 has no data).
+            1-12 (Jan-Dec). Monthly data starts from April 2025; some months may be missing. For the months that have data call get_metadata with frequency_code=3 (see data_coverage), or omit year to get the latest available month.
             Comma-separated for multiple values.
           schema:
             type: string

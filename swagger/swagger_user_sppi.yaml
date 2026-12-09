@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: Services Producer Price Index (SPPI)
-  version: 1.0.1
+  version: 1.0.2
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -24,7 +24,7 @@ paths:
       - name: financial_year
         in: query
         description: >
-          Financial year YYYY-YY. Available 2023-24, 2024-25, 2025-26, 2026-27. 2026-27 has Q1 (provisional) and Q2. Comma-separated for multiple values.
+          Financial year YYYY-YY (e.g. 2025-26). Data from 2023-24 onwards. For the latest year and quarter call get_metadata(dataset='SPPI', indicator_code=N). Recent quarters may be provisional and revised in later releases. Accepts 2026-2027 or FY 2026/27 too. Comma-separated for multiple values.
         schema:
           type: string
           pattern: ^\d{4}-\d{2}(,\d{4}-\d{2})*$
