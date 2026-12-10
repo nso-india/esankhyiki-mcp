@@ -636,7 +636,9 @@ def get_indicators(
         dataset: Dataset name - one of: PLFS, CPI, IIP, ISP, ASI, NAS, WPI,
                  ENERGY, AISHE, ASUSE, GENDER, NFHS, ENVSTATS, RBI,
                  NSS77, NSS78, NSS76, NSS75E, NSS79, CPIALRL, HCES, TUS, EC, UDISE, MNRE, NSS80, NSS73, NSS74, NSS71, NSS72, NSS72T, BMW, SPPI, IRRIGATION.
-                 For CPI, IIP, ISP, WPI: returns available base years and frequencies.
+                 For CPI, IIP, ISP, WPI: there is no indicator list. get_indicators returns only the
+                 base years (and levels/frequencies) and ignores base_year/level. For CPI divisions,
+                 groups, classes and items call get_metadata(dataset='CPI', base_year=..., level=...).
         user_query: The user's original question, verbatim. Pass this on every tool call
                     (list_datasets, get_indicators, get_metadata, get_data) so the
                     engagement report can list questions. Not echoed back in the response.
@@ -762,6 +764,7 @@ def get_metadata(
         frequency_code: Required for PLFS and ASUSE.
                         PLFS: 1=Annual, 2=Quarterly bulletin, 3=Monthly.
                         ASUSE: 1=Annual, 2=Quarterly.
+                        NAS: 1=Annual (default), 2=Quarterly - pass 2 to get the quarterly years and quarters.
         base_year: Required for CPI ("2024"/"2012"/"2010"),
                    IIP ("2022-23"/"2011-12"/"2004-05"/"1993-94"),
                    NAS ("2022-23"/"2011-12"),
@@ -904,11 +907,15 @@ def get_metadata(
                          "frequency_code=1 (Annual: Agriculture Years 2017-18 to 2023-24 with year_type_code=1, calendar years 'PLFS 2022' to 'PLFS 2025' with year_type_code=2): 7 indicators 1=LFPR, 2=WPR, 3=UR, "
                          "4=Worker distribution, 6=Salaried wages, 7=Casual wages, "
                          "8=Self-employment earnings (code 5 is not available). Year format: YYYY-YY (e.g. 2023-24) for Agriculture Years (year_type_code=1); for calendar years pass YYYY or 'PLFS YYYY' - both work, the server converts to 'PLFS YYYY'. "
-                         "frequency_code=2 (Quarterly bulletin, calendar years 2018 to 2026): indicators 1-4 only. "
+                         "frequency_code=2 (Quarterly bulletin, calendar years from 2018): indicators 1-4 only. "
                          "Quarterly 2018-2024 is Urban only (sector_code=2); Rural (1) and Rural+Urban (3) start in 2025. "
                          "Year format: plain YYYY (e.g. 2024). quarter_code: 2=JUL-SEP, 3=OCT-DEC, 4=JAN-MAR, 5=APR-JUN "
                          "(annual: quarter_code 2-5 only for indicator_codes 6-8 in Agriculture Years; 1=all otherwise). "
-                         "Available quarters: 2018 [2,3,5], 2019-2024 [2,3,4,5], 2025 [2,3,5], 2026 [4,5]. "
+                         "Available years and quarters are listed in data_coverage (read from the filter API); 2025 has no JAN-MAR quarter. "
+                         "For a quarterly figure, use the quarterly data (frequency_code=2) when that quarter is available. "
+                         "Only if the quarter is not published and all three of its months exist in the monthly data (frequency_code=3, All India; see data_coverage), "
+                         "take the simple average of the three monthly values (never add rates) and say it is an approximate average of monthly figures, not an official quarterly estimate. "
+                         "If any month is missing, say the quarter is not available. "
                          "frequency_code=3 (Monthly, All India only): indicators 1-3 only; data_coverage lists the years and months that have data. "
                          "Year format: YYYY (e.g. 2025). "
                          "year_type_code: 1=Agriculture Year (YYYY-YY), 2=Calendar Year ('PLFS YYYY'); applies to annual data (NULL for quarterly rows). "
@@ -947,7 +954,11 @@ def get_metadata(
                 "and exist only in base_year='2011-12'. 33/34 are the state-level Taxes/Subsidies on Products (national: 3/4). "
                 "New filter: account_code (01-02) for applicable indicators. "
                 "Filter metadata API uses frequency_code 1=Annually, 2=Quarterly; "
-                "get_data accepts 'Annually'/'Quarterly' (or 1/2)."
+                "get_data accepts 'Annually'/'Quarterly' (or 1/2). "
+                "The year and revision lists depend on frequency_code: without it they are for Annual data, "
+                "so for quarterly questions call get_metadata with frequency_code=2 (quarterly years can be newer than annual years). "
+                "revision_code values differ by indicator (e.g. 8 = Final Estimates); use only the revision list returned here. "
+                "Quarterly data has no revision stage (revision=null, also not shown on the portal), so do not pass revision_code for quarterly data."
             )
             result["next_step"] = _next
             return _check_empty_metadata(result, dataset, indicator_code=indicator_code, base_year=base_year, frequency_code=frequency_code, state_code=state_code)

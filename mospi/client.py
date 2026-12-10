@@ -263,6 +263,9 @@ class MoSPI:
                 "base_year='2024': Latest data (2026+), new hierarchical structure (division/class/sub_class). "
                 "base_year='2012': Data up to 2025. base_year='2010': Historical data. "
                 "Each base year covers a different time period."
+                "This list is the same whatever base_year or level is passed. "
+                "For divisions, groups, classes, sub-classes and items call get_metadata(dataset='CPI', base_year=..., level=...); "
+                "use the codes it returns (division_code 0 = CPI (General), the overall index)."
             )
             return result
         except requests.RequestException as e:

@@ -66,7 +66,9 @@ paths:
           pattern: ^\d+(,\d+)*$
       - name: division_code
         in: query
-        description: Enter the Division code (for base_year 2024. Comma separated for multiple values)
+        description: Enter the Division code (for base_year 2024. Comma separated for multiple values).
+          0 = CPI (General, the overall index). Use the division_code values from get_metadata; they are
+          internal ids, not COICOP numbers (e.g. division_code 12 is COICOP division 13).
         schema:
           type: string
           pattern: ^\d+(,\d+)*$
