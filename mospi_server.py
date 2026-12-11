@@ -1776,8 +1776,8 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "WPI": {
                 "name": "Wholesale Price Index",
-                "description": "Monthly Wholesale Price Index with a hierarchical commodity structure across 5 levels: Major Groups (Wholesale Price Index (all commodities), Primary articles, Fuel & power, Manufactured products, Food index) -> Groups -> Sub-groups -> Sub-sub-groups -> Items; codes and counts differ by base year and are listed by get_metadata. The data (like the MoSPI portal) has index values only, not an inflation rate; never present the index as inflation and do not calculate inflation from it. Four base years  use an older base year; index values differ across base years, so state the base year in the answer.",
-                "use_for": "Wholesale inflation, producer prices, commodity price trends"
+                "description": "Monthly Wholesale Price Index with a hierarchical commodity structure across 5 levels: Major Groups (Wholesale Price Index (all commodities), Primary articles, Fuel & power, Manufactured products, Food index) -> Groups -> Sub-groups -> Sub-sub-groups -> Items; codes and counts differ by base year and are listed by get_metadata. The data (like the MoSPI portal) has index values only, not an inflation rate; never present the index as inflation and do not calculate inflation from it. Four base years: 2022-23 (default, data from 2023), 2011-12, 2004-05 and 1993-94; for years before 2023 use an older base year. Index values differ across base years, so state the base year in the answer.",
+                "use_for": "Wholesale price index values, wholesale inflation questions (index values only), producer prices, commodity price trends"
             },
             "ENERGY": {
                 "name": "Energy Statistics",
