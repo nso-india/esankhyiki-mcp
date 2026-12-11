@@ -85,6 +85,11 @@
     "description": "State/UT-wise Per 1000 Distribution of Establishments by Number of Hours Normally Worked in a Day"
   },
   {
+    "indicator_code": 18,
+    "name": "Per 1000 Distribution of Establishments Maintaining Audited Accounts",
+    "description": "Per 1000 Distribution of Establishments Maintaining Audited Accounts"
+  },
+  {
     "indicator_code": 19,
     "name": "Number of Per 1000 of Establishments which are NPIs (by type of majot receipts) and non-NPIs",
     "description": "Number of Per 1000 of Establishments which are NPIs (by type of majot receipts) and non-NPIs"
@@ -108,6 +113,11 @@
     "indicator_code": 23,
     "name": "State/UT-wise Number Per 1000 of Establishments Registered Under Different Acts-Authorities",
     "description": "State/UT-wise Number Per 1000 of Establishments Registered Under Different Acts-Authorities"
+  },
+    {
+    "indicator_code": 24,
+    "name": "Per 1000 Distribution of Establishments Providing Manufacturing/Other Services on Contract",
+    "description": "Per 1000 Distribution of Establishments Providing Manufacturing/Other Services on Contract"
   },
   {
     "indicator_code": 25,
@@ -165,6 +175,16 @@
     "description": "State/UT-wise Estimated Annual Gross Value Added (GVA) Per Establishment (Rs.)"
   },
   {
+    "indicator_code": 36,
+    "name": "Estimated Market Value of Land and Fixed Assets and Outstanding Loans Per Establishment (Rs.)",
+    "description": "Estimated Market Value of Land and Fixed Assets and Outstanding Loans Per Establishment (Rs.), for each activity category"
+  },
+  {
+    "indicator_code": 37,
+    "name": "State/UT-wise Estimated Market Value of Land and Fixed Assets and Outstanding Loans Per Establishment (Rs.)",
+    "description": "State/UT-wise Estimated Market Value of Land and Fixed Assets and Outstanding Loans Per Establishment (Rs.)"
+  },
+  {
     "indicator_code": 38,
     "name": "Number Per 1000 of Establishments Using Internet by Type of Its Use",
     "description": "Number Per 1000 of Establishments Using Internet by Type of Its Use"
@@ -213,5 +233,21 @@
     "indicator_code": 50,
     "name": "Percentage Share of Other Workers (including unpaid family members)",
     "description": "Percentage Share of Other Workers (including unpaid family members)"
+  },
+  {
+    "indicator_code": 56,
+    "name": "Estimated Number of Establishments Classified as MSME/Non-MSME for Each Activity Category",
+    "description": "Estimated Number of Establishments Classified as MSME/Non-MSME for Each Activity Category"
+  },
+  {
+    "indicator_code": 59,
+    "name": "Percentage Distribution of Outstanding Loan by Source",
+    "description": "Percentage Distribution of Outstanding Loan (as on last day of reference period) by Source"
+  },
+  {
+    "indicator_code": 60,
+    "name": "Estimated Number of Establishments Classified as MSME/Non-MSME for Each State/UT",
+    "description": "Estimated Number of Establishments Classified as MSME/Non-MSME for Each State/UT"
   }
+
 ]

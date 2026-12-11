@@ -2,7 +2,7 @@ openapi: 3.0.1
 info:
   title: National Accounts Statistics (NAS)
 
-  version: 1.0.11
+  version: 1.0.13
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -53,7 +53,7 @@ paths:
         description: |
           Enter the Indicator code(s). Comma separated for multiple values.
           - Codes 1–22: National-level indicators (e.g. GDP, GVA, PFCE) — no state_code needed. Comma separated for multiple values
-          - Codes 23–34: State-level indicators (e.g. GSDP, NSDP, GSVA) — requires state_code. Comma separated for multiple values
+          - Codes 23–31, 33, 34: State-level indicators (e.g. GSDP, NSDP, GSVA) — requires state_code, base_year 2011-12 only. Code 32 is not offered. Comma separated for multiple values
         schema:
           type: string  
       - name: quarterly_code
@@ -62,7 +62,7 @@ paths:
         schema:
           type: string
       - name: state_code
-        in: query
+        in: query 
         description: Enter the State code (from 01 to 37. Comma separated for multiple values)
         schema:
           type: string
@@ -78,7 +78,12 @@ paths:
           type: string
       - name: revision_code
         in: query
-        description: Enter the Revision code (from 01 to 07. Comma separated for multiple values)
+        description: >
+            Revision (estimate stage) code, for Annual data only. 1=First Advance Estimates, 2=Second Advance Estimates,
+            3=Provisional Estimates, 4=First Revised Estimates, 5=Second Revised Estimates, 6=Third Revised Estimates,
+            7=Additional Revision, 8=Final Estimates. Not every code exists for every indicator and base year;
+            call get_metadata for the list valid for the indicator. Quarterly data has no revision stage.
+            Comma-separated for multiple values.
         schema:
           type: string
       - name: account_code

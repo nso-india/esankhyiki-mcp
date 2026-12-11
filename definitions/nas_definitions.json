@@ -2,167 +2,166 @@
   {
     "indicator_code": 1,
     "name": "Gross Value Added",
-    "description": "Gross Value Added"
+    "description": "Value of output less intermediate consumption, at basic prices. Available by industry (industry_code). GVA at basic prices plus net taxes on products gives GDP at market prices."
   },
   {
     "indicator_code": 2,
     "name": "Net Taxes on Products",
-    "description": "Net Taxes on Products"
+    "description": "Taxes on products less subsidies on products. Added to GVA at basic prices to get GDP at market prices."
   },
   {
     "indicator_code": 3,
     "name": "Taxes on Products",
-    "description": "Taxes on Products"
+    "description": "Taxes payable per unit of a good or service produced or traded, such as GST, excise and customs duties (national level). For the state-level figure use indicator_code 33."
   },
   {
     "indicator_code": 4,
     "name": "Subsidies on Products",
-    "description": "Subsidies on Products"
+    "description": "Subsidies payable per unit of a good or service produced or imported, such as electricity, petroleum and fertiliser subsidies (national level). Deducted from taxes on products to give net taxes on products. For the state-level figure use indicator_code 34."
   },
   {
     "indicator_code": 5,
     "name": "Gross Domestic Product",
-    "description": "Gross Domestic Product"
+    "description": "Gross Domestic Product at market prices: GVA at basic prices plus net taxes on products. On the expenditure side it equals PFCE + GFCE + gross capital formation (GFCF, change in stock, valuables) + exports - imports, with any discrepancy shown separately."
   },
   {
     "indicator_code": 6,
     "name": "Consumption of Fixed Capital",
-    "description": "Consumption of Fixed Capital"
+    "description": "Decline, during the accounting period, in the current value of the stock of fixed assets owned and used by producers as a result of physical deterioration, normal obsolescence or normal accidental damage. GDP less CFC gives NDP."
   },
   {
     "indicator_code": 7,
     "name": "Net Domestic Product",
-    "description": "Net Domestic Product"
+    "description": "Net Domestic Product: GDP less consumption of fixed capital."
   },
   {
     "indicator_code": 8,
     "name": "Gross Capital Formation by Industry of Use",
-    "description": "Gross Capital Formation by Industry of Use"
+    "description": "Gross capital formation (GFCF plus change in stock) classified by the industry that uses the assets. Valuables are not included, so the total does not match total GCF (GFCF + change in stock + valuables)."
   },
   {
     "indicator_code": 9,
     "name": "Gross Fixed Capital Formation",
-    "description": "Gross Fixed Capital Formation"
+    "description": "Acquisitions less disposals of fixed assets (dwellings, other buildings and structures; machinery and equipment; cultivated biological resources; intellectual property products) by resident producers during the period."
   },
   {
     "indicator_code": 10,
     "name": "Private Final Consumption Expenditure",
-    "description": "Private Final Consumption Expenditure"
+    "description": "Final consumption expenditure of resident households and non-profit institutions serving households on goods and services, excluding land and buildings. Derived as PFCE in the domestic market plus final consumption expenditure of resident households in the rest of the world, less final consumption expenditure of non-resident households in the economic territory."
   },
   {
     "indicator_code": 11,
     "name": "Government Final Consumption Expenditure",
-    "description": "Government Final Consumption Expenditure"
+    "description": "Government spending on goods and services for collective and individual consumption, less sales."
   },
   {
     "indicator_code": 12,
     "name": "Change in Stock",
-    "description": "Change in Stock"
+    "description": "Value of goods added to inventories less goods withdrawn from inventories during the period."
   },
   {
     "indicator_code": 13,
     "name": "Valuables",
-    "description": "Valuables"
+    "description": "Acquisitions less disposals of valuables (precious metals such as gold and silver, precious stones, jewellery and works of art) held primarily as stores of value."
   },
   {
     "indicator_code": 14,
     "name": "Export of Goods and Services",
-    "description": "Export of Goods and Services"
+    "description": "Value of goods and services sold by residents to the rest of the world."
   },
   {
     "indicator_code": 15,
     "name": "Import of Goods and Services",
-    "description": "Import of Goods and Services"
+    "description": "Value of goods and services bought by residents from the rest of the world."
   },
   {
     "indicator_code": 16,
     "name": "Primary Income Receivable Net From Row",
-    "description": "Primary Income Receivable Net From Row"
+    "description": "Compensation of employees and property income received from the rest of the world less that paid to it. GDP plus this item gives GNI."
   },
   {
     "indicator_code": 17,
     "name": "Gross National Income",
-    "description": "Gross National Income"
+    "description": "Gross National Income: GDP plus net primary income receivable from the rest of the world."
   },
   {
     "indicator_code": 18,
     "name": "Other Current Transfers Net From Row",
-    "description": "Other Current Transfers Net From Row"
+    "description": "Current transfers (such as remittances and grants) received from the rest of the world less those paid to it. GNI plus this item gives GNDI."
   },
   {
     "indicator_code": 19,
     "name": "Gross National Disposable Income",
-    "description": "Gross National Disposable Income"
+    "description": "Gross National Disposable Income: GNI plus net other current transfers from the rest of the world."
   },
   {
     "indicator_code": 20,
     "name": "Gross Saving",
-    "description": "Gross Saving"
+    "description": "Gross saving of the economy, compiled as the sum of gross saving of non-financial corporations, financial corporations, general government and households. It represents the excess of current income over current expenditure; gross saving plus net capital inflow from the rest of the world finances gross capital formation. Compiled at current prices only."
   },
   {
     "indicator_code": 21,
     "name": "GVA Growth Rate",
-    "description": "GVA Growth Rate"
+    "description": "Growth rate of Gross Value Added at basic prices, overall and by industry (industry_code). Year-on-year growth in per cent: in the data, constant_price is real growth (at constant prices of the base year) and current_price is nominal growth (at current prices); quarterly values compare with the same quarter of the previous year."
   },
   {
     "indicator_code": 22,
     "name": "GDP Growth Rate",
-    "description": "GDP Growth Rate"
+    "description": "Growth rate of Gross Domestic Product at market prices. Year-on-year growth in per cent: in the data, constant_price is real growth (at constant prices of the base year) and current_price is nominal growth (at current prices); quarterly values compare with the same quarter of the previous year."
   },
   {
     "indicator_code": 23,
     "name": "Gross State Domestic Product",
-    "description": "Gross State Domestic Product"
+    "description": "Gross State Domestic Product: GDP of a state or UT at market prices (base year 2011-12). Requires state_code."
   },
   {
     "indicator_code": 24,
     "name": "Net State Domestic Product",
-    "description": "Net State Domestic Product"
+    "description": "Net State Domestic Product: GSDP less consumption of fixed capital (base year 2011-12). Requires state_code."
   },
   {
     "indicator_code": 25,
     "name": "Per Capita Net State Domestic Product",
-    "description": "Per Capita Net State Domestic Product"
+    "description": "NSDP divided by the mid-year population of the state or UT, in rupees (base year 2011-12). Requires state_code."
   },
   {
     "indicator_code": 26,
     "name": "GSDP Growth Rate",
-    "description": "Gross State Domestic Product Growth Rate"
+    "description": "Growth rate of Gross State Domestic Product (base year 2011-12). Requires state_code. Year-on-year growth in per cent: in the data, constant_price is real growth (at constant prices of the base year) and current_price is nominal growth (at current prices)."
   },
   {
     "indicator_code": 27,
     "name": "NSDP Growth Rate",
-    "description": "Net State Domestic Product Growth Rate"
+    "description": "Growth rate of Net State Domestic Product (base year 2011-12). Requires state_code. Year-on-year growth in per cent: in the data, constant_price is real growth (at constant prices of the base year) and current_price is nominal growth (at current prices)."
   },
   {
     "indicator_code": 28,
     "name": "PCNSDP Growth Rate",
-    "description": "Per Capita Net State Domestic Product Growth Rate"
+    "description": "Growth rate of Per Capita Net State Domestic Product (base year 2011-12). Requires state_code. Year-on-year growth in per cent: in the data, constant_price is real growth (at constant prices of the base year) and current_price is nominal growth (at current prices)."
   },
   {
-    "indicator_code": 29, 
+    "indicator_code": 29,
     "name": "Gross State Value Added",
-    "description": "Gross State Value Added"
+    "description": "Gross State Value Added: GVA of a state or UT at basic prices, by industry (base year 2011-12). Requires state_code."
   },
   {
     "indicator_code": 30,
     "name": "Net State Value Added",
-    "description": "Net State Value Added"
+    "description": "Net State Value Added: GSVA less consumption of fixed capital (base year 2011-12). Requires state_code."
   },
   {
     "indicator_code": 31,
     "name": "Per Capita GSDP (Rs.)",
-    "description": "Per Capita Gross State Domestic Product (Rs.)"
+    "description": "GSDP divided by the population of the state or UT, in rupees (base year 2011-12). Requires state_code."
   },
   {
     "indicator_code": 33,
-    "name": "Taxes on Products",
-    "description": "Taxes on Products"
+    "name": "Taxes on Products (state level)",
+    "description": "Taxes payable per unit of a good or service, at state level (base year 2011-12). Requires state_code. For the national figure use indicator_code 3."
   },
   {
     "indicator_code": 34,
-    "name": "Subsidies on Products",  
-    "description": "Subsidies on Products"
+    "name": "Subsidies on Products (state level)",
+    "description": "Subsidies payable per unit of a good or service, at state level (base year 2011-12). Requires state_code. For the national figure use indicator_code 4."
   }
-  
 ]

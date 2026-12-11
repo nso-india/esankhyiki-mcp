@@ -135,23 +135,40 @@ class MoSPI:
     # =========================================================================
     # PLFS Metadata Methods
     # =========================================================================
+    # PLFS indicators not offered on the MoSPI portal; never listed even if the API returns them.
+    PLFS_HIDDEN_INDICATORS = frozenset({5})
+    def get_plfs_indicators(self, frequency_code: Optional[int] = None) -> Dict[str, Any]:
+        """Fetch PLFS indicators grouped by frequency_code (only the given one, if passed).
 
-    def get_plfs_indicators(self) -> Dict[str, Any]:
-        """Fetch PLFS indicators grouped by frequency_code."""
+        Follows the portal: indicators marked inactive in the DB (not in the indicator-list
+        API) are not added back, and PLFS_HIDDEN_INDICATORS are always removed.
+        Annual = 7 indicators (1-4, 6-8), Quarterly = 4 (1-4), Monthly = 3 (1-3).
+        """
         url = f"{self.base_url}/api/plfs/getIndicatorListByFrequency"
+        frequencies = [(1, "Annual"), (2, "Quarterly"), (3, "Monthly")]
+        if frequency_code is not None:
+            frequencies = [f for f in frequencies if f[0] == frequency_code]
+            if not frequencies:
+                return {"error": f"frequency_code={frequency_code} is not valid for PLFS (1=Annual, 2=Quarterly, 3=Monthly).",
+                        "statusCode": False}
         result = {}
         try:
-            for fc, label in [(1, "Annual"), (2, "Quarterly"), (3, "Monthly")]:
+            for fc, label in frequencies:
                 response = self.session.get(url, params={"frequency_code": fc}, timeout=30)
                 response.raise_for_status()
-                data = response.json()
-                result[f"frequency_code_{fc}_{label}"] = data.get("data", [])
+                indicators = response.json().get("data", []) or []
+                indicators = [i for i in indicators
+                              if i.get("indicator_code") not in self.PLFS_HIDDEN_INDICATORS]
+                indicators.sort(key=lambda i: i.get("indicator_code") or 0)
+                result[f"frequency_code_{fc}_{label}"] = indicators
             return {
                 "indicators_by_frequency": result,
-                "_note": "frequency_code=1 (Annual) has 8 indicators including all wages. "
-                         "It also has quarterly breakdowns (quarter_code 2-5) for indicator_codes 6-8 in Agriculture Years (YYYY-YY)."
-                         "frequency_code=2 (Quarterly) has 4 indicators for quarterly bulletin tables. "
-                         "frequency_code=3 (Monthly) has 3 indicators (2025+ data only). "
+                "indicator_count": {k: len(v) for k, v in result.items()},
+                "_note": "Each frequency_code has its own indicator set (see indicators_by_frequency). "
+                         "Annual has 7 indicators (codes 1-4, 6-8; code 5 is not available), "
+                         "Quarterly has 4 (1-4), Monthly has 3 (1-3). "
+                         "Annual also has quarterly breakdowns (quarter_code 2-5) for indicator_codes 6-8 in Agriculture Years (YYYY-YY). "
+                         "Use get_metadata for the years and months that have data. "
                          "Annual calendar years are stored as 'PLFS YYYY' (e.g. 'PLFS 2024'); plain '2024' is also accepted by get_data. "
                          "Annual indicator_code=4 also has industry_code and nic_division_code breakdowns (calendar years, All India only). "
                          "Pick the frequency_code whose indicator set matches the query.",
@@ -245,7 +262,10 @@ class MoSPI:
                 "Latest base_year is '2024'. "
                 "base_year='2024': Latest data (2026+), new hierarchical structure (division/class/sub_class). "
                 "base_year='2012': Data up to 2025. base_year='2010': Historical data. "
-                "Each base year covers a different time period."
+                "Each base year covers a different time period. "
+                "This list is the same whatever base_year or level is passed. "
+                "For divisions, groups, classes, sub-classes and items call get_metadata(dataset='CPI', base_year=..., level=...); "
+                "use the codes it returns (division_code 0 = CPI (General), the overall index)."
             )
             return result
         except requests.RequestException as e:
@@ -266,10 +286,12 @@ class MoSPI:
             result = response.json()
             result["_note"] = (
                 "IIP has multiple base years with different commodity structures and time coverage. "
-                "Latest base_year is '2011-12'. "
-                "base_year='2011-12': Data from 2012-13 onwards. "
+                "Latest base_year is '2022-23' (use this for the latest months). "
+                "base_year='2022-23': Data from 2023-24 onwards (monthly from April 2023). "
+                "base_year='2011-12': Data from 2012-13 to March 2026 (series discontinued). "
                 "base_year='2004-05': Data from 2005-06 to 2016-17. "
                 "base_year='1993-94': Historical data. "
+                "Index values differ across base years; state the base year in the answer. "
                 "frequency='Annually': annual data using financial_year param (YYYY-YY). "
                 "frequency='Monthly': monthly data using year and month_code params."
             )
@@ -279,13 +301,13 @@ class MoSPI:
 
     def get_iip_filters(
         self,
-        base_year: str = "2011-12",
+        base_year: str = "2022-23",
         frequency: str = "Annually"
     ) -> Dict[str, Any]:
         """Fetch available IIP filters for given base year and frequency.
 
         Args:
-            base_year: "2011-12", "2004-05", or "1993-94"
+            base_year: "2022-23" (latest), "2011-12", "2004-05", or "1993-94"
             frequency: "Annually" or "Monthly"
         """
         params = {
@@ -387,8 +409,8 @@ class MoSPI:
     # NAS Metadata Methods
     # =========================================================================
 
-    def _nas_indicators_fallback(self, upstream_error: str = "") -> Dict[str, Any]:
-        """Serve NAS indicator list from bundled definitions when upstream list API fails."""
+    def _nas_indicators_from_definitions(self) -> Dict[str, Any]:
+        """NAS indicator list from the bundled definitions/nas_definitions.json."""
         filepath = os.path.join(
             os.path.dirname(__file__), "..", "definitions", "nas_definitions.json"
         )
@@ -402,7 +424,7 @@ class MoSPI:
             }
             for d in definitions
         ]
-        result: Dict[str, Any] = {
+        return {
             "data": {
                 "indicator": indicators,
                 "base_year": [
@@ -411,65 +433,28 @@ class MoSPI:
                 ],
             },
             "statusCode": True,
-            "_source": "local_definitions_fallback",
-        }
-        if upstream_error:
-            result["_upstream_error"] = upstream_error
-        result["_note"] = (
-            "NAS requires base_year in get_metadata and get_data. "
-            "Available base years: '2022-23' (latest, Current series only) and '2011-12' (Current and Back series). "
-            "indicator_code accepts comma-separated values (1-34). "
-            "Codes 1-22 are national-level indicators (no state_code needed). "
-            "Codes 23-34 are state-level indicators and require state_code "
-            "(01-37, where 37 = All-India aggregate). "
-            "State-level indicators (23-34) are Annual-only — no Quarterly data exists for them. "
-            "account_code (01-02) applies to indicators that expose account dimensions. "
-            "get_data frequency_code: 'Annually' or 'Quarterly' (filter API uses 1=Annually, 2=Quarterly). "
-            "Indicator list served from bundled definitions because getNasIndicatorList was unavailable."
-        )
-        return result
-
-    def get_nas_indicators(self) -> Dict[str, Any]:
-        """Fetch list of all NAS indicators from MoSPI API."""
-        try:
-            response = self.session.get(
-                f"{self.base_url}/api/nas/getNasIndicatorList",
-                timeout=30
-            )
-            response.raise_for_status()
-            result = response.json()
-            # Upstream sometimes returns HTTP 200 with an error body and no data
-            if (
-                not isinstance(result, dict)
-                or result.get("error")
-                or result.get("statusCode") is False
-                or not result.get("data")
-            ):
-                upstream_err = (
-                    result.get("error") if isinstance(result, dict) else str(result)
-                )
-                return self._nas_indicators_fallback(str(upstream_err))
-
-            # Add base_year info for consistency with CPI workflow
-            if "data" in result and isinstance(result["data"], dict): 
-                result["data"]["base_year"] = [
-                    {"base_year": "2022-23"},
-                    {"base_year": "2011-12"},
-                ]   
-            result["_note"] = (
+            "_note": (
                 "NAS requires base_year in get_metadata and get_data. "
                 "Available base years: '2022-23' (latest, Current series only) and '2011-12' (Current and Back series). "
-                "indicator_code accepts comma-separated values (1-34). "
+                "indicator_code accepts comma-separated values (1-31, 33, 34; code 32 is not offered). "
                 "Codes 1-22 are national-level indicators (no state_code needed). "
-                "Codes 23-34 are state-level indicators and require state_code"
+                "Codes 23-31, 33 and 34 are state-level indicators and require state_code "
                 "(01-37, where 37 = All-India aggregate). "
-                "State-level indicators (23-34) are Annual-only — no Quarterly data exists for them. "
+                "State-level indicators (23-31, 33, 34) are Annual-only — no Quarterly data exists for them. "
                 "account_code (01-02) applies to indicators that expose account dimensions. "
                 "get_data frequency_code: 'Annually' or 'Quarterly' (filter API uses 1=Annually, 2=Quarterly)."
-            )
-            return result
-        except requests.RequestException as e:
-            return self._nas_indicators_fallback(str(e))
+            ),
+        }
+
+    def get_nas_indicators(self) -> Dict[str, Any]:
+        """NAS indicator list.
+
+        Served from the bundled definitions, not from /api/nas/getNasIndicatorList:
+        that endpoint returns HTTP 500, and every call cost several seconds of retries
+        and put the raw upstream error into the tool response. The bundled list is the
+        curated one (code 32 is inactive; 33/34 are named as state-level).
+        """
+        return self._nas_indicators_from_definitions()
 
     def get_nas_filters(
         self,
@@ -488,12 +473,12 @@ class MoSPI:
                 - 1-22: national-level indicators. Available on Annual; only a
                   subset (1, 2, 5, 9, 10, 11, 12, 13, 14, 15, 21, 22) have
                   Quarterly data.
-                - 23-34: state-level indicators (GSDP, NSDP, GSVA, etc.).
+                - 23-31, 33, 34: state-level indicators (GSDP, NSDP, GSVA, etc.).
                   Annual frequency only — no Quarterly data exists.
                   Requires state_code.
             base_year: Base year - "2022-23" (latest) or "2011-12"
             state_code: State code (01-37, where 37 = All-India). Required when
-                indicator_code is 23-34. Comma separated for multiple values.
+                indicator_code is 23-31, 33, 34. Comma separated for multiple values.
                     Not applicable when frequency_code=2 (Quarterly).
             """
         params = {
@@ -527,11 +512,11 @@ class MoSPI:
                 {
                     "name": "Index of Service Production (ISP)",
                     "description": (
-                        "Monthly index measuring short-term changes in formal services "
-                        "sector output. Counterpart to IIP for services. Base year 2024-25. "
-                        "Covers 19 sub-sectors (~60% of services GVA) including wholesale "
-                        "and retail trade, transport, telecommunications, real estate, "
-                        "professional services, and more."
+                        "Trial (experimental) monthly index measuring short-term changes in formal "
+                        "services sector output. Counterpart to IIP for services. Base year 2024-25. "
+                        "Covers 22 sub-sectors (codes 1-22, about 78.4% of services GVA) plus an "
+                        "overall All-India index (code 23), including wholesale and retail trade, "
+                        "transport, telecommunications, real estate, professional services, and more."
                     ),
                 }
             ],
@@ -620,7 +605,8 @@ class MoSPI:
                 "base_year='2004-05': Data from 2005 to 2017. "
                 "base_year='1993-94': Historical data from 1994 to 2010. "
                 "Index values and item/group codes differ by base year, so always pass base_year with code filters "
-                "and state the base year in the answer."
+                "and state the base year in the answer. "
+                "The data has index values only, not an inflation rate (the portal also shows only the index)."
             )
             return result
         except requests.RequestException as e:
@@ -761,26 +747,40 @@ class MoSPI:
         except requests.RequestException as e:
             return {"error": str(e), "statusCode": False}
 
-    def get_asuse_indicators(self, frequency_code: int = 1) -> Dict[str, Any]:
-        """Fetch list of ASUSE indicators grouped by frequency_code.
+    def get_asuse_indicators(self, frequency_code: Optional[int] = None) -> Dict[str, Any]:
+        """Fetch ASUSE indicators grouped by frequency_code (only the given one, if passed).
+
+        Lists come from the indicator-list API (active indicators in the DB), so counts
+        are not hard-coded. At present: Annual = 42 (1-39, 56, 59, 60), Quarterly = 8 (40-42, 46-50).
 
         Args:
-            frequency_code: 1=Annually, 2=Quarterly (ignored - fetches both)
+            frequency_code: 1=Annual, 2=Quarterly. None returns both sets.
         """
         url = f"{self.base_url}/api/asuse/getAsuseIndicatorListByFrequency"
+        frequencies = [(1, "Annual"), (2, "Quarterly")]
+        if frequency_code is not None:
+            frequencies = [f for f in frequencies if f[0] == frequency_code]
+            if not frequencies:
+                return {"error": f"frequency_code={frequency_code} is not valid for ASUSE (1=Annual, 2=Quarterly).",
+                        "statusCode": False}
         result = {}
         try:
-            for fc, label in [(1, "Annual"), (2, "Quarterly")]:
+            for fc, label in frequencies:
                 response = self.session.get(url, params={"frequency_code": fc}, timeout=30)
                 response.raise_for_status()
-                data = response.json()
-                result[f"frequency_code_{fc}_{label}"] = data.get("data", [])
+                indicators = response.json().get("data", []) or []
+                indicators.sort(key=lambda i: int(i.get("indicator_code") or 0))
+                result[f"frequency_code_{fc}_{label}"] = indicators
             return {
                 "indicators_by_frequency": result,
-                "_note": "frequency_code=1 (Annual) has 35 indicators on establishment details, ownership, workers, GVA. "
-                         "frequency_code=2 (Quarterly) has 15 indicators including market establishments, worker counts. "
+                "indicator_count": {k: len(v) for k, v in result.items()},
+                "_note": "Each frequency_code has its own indicator set (see indicators_by_frequency and indicator_count). "
+                         "frequency_code=1 (Annual): establishment details, ownership, workers, GVA, MSME status, outstanding loans. "
+                         "frequency_code=2 (Quarterly): percentage of market, hired-worker and proprietary establishments, "
+                         "worker shares, and establishment and worker counts. "
                          "For RECENT data or quarterly breakdowns (Jan-Mar, Apr-Jun, etc.), use frequency_code=2. "
-                         "Pass the correct frequency_code in get_metadata() and get_data().",
+                         "Pass the same frequency_code to get_metadata(); get_data does not take frequency_code "
+                         "(the indicator_code already decides annual vs quarterly).",
                 "statusCode": True,
             }
         except requests.RequestException as e:
@@ -1833,7 +1833,9 @@ class MoSPI:
         ]
         return {
             "data": [{"code": i, "name": n} for i, n in enumerate(names, 1)],
-            "_note": "Quarterly index. 'code' is the sppi_code (1-10); pass it as sppi_code in get_data.",
+            "_note": "Quarterly index, base year 2022-23, compiled by the Office of the Economic Adviser (OEA), DPIIT. "
+                      "'code' is the sppi_code (1-10); pass it as sppi_code in get_data. "
+                      "Recent quarters may be provisional and revised in later releases.",
             "statusCode": True,
         }
 

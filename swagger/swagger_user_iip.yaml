@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: API for Index Of Industrial Production (IIP)
-  version: 1.0.11
+  version: 1.0.12
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -18,8 +18,9 @@ paths:
         required: true
         in: query
         schema:
-          default: 2011-12
+          default: 2022-23
           enum:
+          - 2022-23
           - 2011-12
           - 2004-05
           - 1993-94
@@ -55,7 +56,7 @@ paths:
           pattern: ^\d+(,\d+)*$
       - name: category_code
         in: query
-        description: Enter the Category code (from 01 to 11. Comma separated for multiple
+        description: Enter the Category code (from 01 to 14. Comma separated for multiple
           values)
         schema:
           type: string

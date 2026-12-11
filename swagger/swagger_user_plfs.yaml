@@ -1,7 +1,7 @@
   openapi: 3.0.1
   info:
     title: Periodic Labour Force Survey (PLFS)
-    version: 1.0.12
+    version: 1.0.14
   servers:
   - url: https://api.mospi.gov.in/
   tags:
@@ -20,7 +20,7 @@
           description: >
             Indicator code. SINGLE VALUE ONLY — comma-separated causes 500 error for all frequency codes.
             frequency_code=1 (Annual): 1=LFPR, 2=WPR, 3=UR, 4=Percentage distribution of workers,
-            5=Employment conditions of regular wage/salaried employees, 6=Average salaried wage/salary earnings (₹/month),
+            6=Average salaried wage/salary earnings (₹/month),  
             7=Average casual labour wage earnings (₹/day), 8=Average self-employment gross earnings (₹/month).
             frequency_code=2 (Quarterly bulletin): 1=LFPR, 2=WPR, 3=UR, 4=Percentage distribution of workers only (codes 5-8 not available).
             frequency_code=3 (Monthly): 1=LFPR, 2=WPR, 3=UR only (codes 4-8 not available).
@@ -37,8 +37,8 @@
           in: query
           description: >
             Controls which indicator SET is available — not just time granularity.
-            1 = Annual (indicators 1-8; Agriculture Years 2017-18 to 2023-24 with year_type_code=1, calendar years "PLFS 2022" to "PLFS 2025" with year_type_code=2; indicator_code=5 has Agriculture Years only).
-            2 = Quarterly bulletin (indicators 1-4 only), calendar years 2018 to 2026, plain YYYY format. Some quarters are not available.
+            1 = Annual (indicators 1-4 and 6-8; code 5 is not available; Agriculture Years 2017-18 to 2023-24 with year_type_code=1, calendar years "PLFS 2022" to "PLFS 2025" with year_type_code=2).
+            2 = Quarterly bulletin (indicators 1-4 only), calendar years from 2018 plain YYYY format. Some quarters are not available.
             3 = Monthly (indicators 1-3 only, data from 2025 onwards, plain calendar year format).
             Use frequency_code=3 for latest/recent data. Use frequency_code=2 only when user explicitly asks for quarterly bulletin.
           schema:
@@ -49,7 +49,7 @@
           description: >
             Year filter. Format depends on frequency_code:
             frequency_code=1 (Annual): Agriculture Year YYYY-YY (year_type_code=1, e.g. "2023-24", data 2017-18 to 2023-24) or calendar year "PLFS YYYY" (year_type_code=2, data "PLFS 2022" to "PLFS 2025"). Plain "2024" is also accepted: the server sends it as "PLFS 2024".
-            frequency_code=2 (Quarterly): plain calendar year, e.g. "2024" (not the YYYY-YY Agriculture Year format). Data: 2018 to 2026.
+            frequency_code=2 (Quarterly): plain calendar year, e.g. "2024" (not the YYYY-YY Agriculture Year format). Data from 2018.
             frequency_code=3 (Monthly): plain calendar year YYYY (e.g. "2025", "2026"). Do NOT use YYYY-YY for monthly.
             Comma-separated for multiple values.
             If year is omitted, the server uses the latest available year that has data for the given filters
@@ -61,7 +61,7 @@
           in: query
           description: >
             Only for frequency_code=3 (Monthly). Do NOT pass for Annual or Quarterly bulletin.
-            1-12 (Jan-Dec). Monthly data currently covers Apr-Dec 2025 and Jan-Feb, Apr-Sep 2026 (March 2026 / month_code=3 has no data).
+            1-12 (Jan-Dec). Monthly data starts from April 2025; some months may be missing. For the months that have data call get_metadata with frequency_code=3 (see data_coverage), or omit year to get the latest available month.
             Comma-separated for multiple values.
           schema:
             type: string
@@ -88,7 +88,7 @@
           description: >
             Age group code.
             frequency_code=1 (Annual): 1=15 years and above, 2=15-29 years, 3=15-59 years, 4=all. Age breakdown is for indicator_codes 1-3 only;
-            annual indicator_codes 4-8 have only 4 (all) in Agriculture Years and no age_code in calendar years.
+            annual indicator_codes 4 and 6-8 have only 4 (all) in Agriculture Years and no age_code in calendar years.
             frequency_code=2 and 3: 1=15 years and above, 2=15-29 years, 4=all. Code 3 (15-59) not available. For quarterly indicator_code=4, only code 1 is available.
             Default to 4 (all) unless user asks for age breakdown. Comma-separated for multiple values.
           schema:
@@ -107,7 +107,7 @@
           in: query
           description: >
             Quarter filter. Actual codes: 1=all, 2=JUL-SEP, 3=OCT-DEC, 4=JAN-MAR, 5=APR-JUN.
-            For frequency_code=1 (Annual): quarters 2-5 exist only for indicator_codes 6, 7, 8 in Agriculture Years (YYYY-YY). Indicators 1-5 have only 1 (all) in Agriculture Years. Calendar years ("PLFS YYYY") have no quarter_code, so do not pass it for them.
+            For frequency_code=1 (Annual): quarters 2-5 exist only for indicator_codes 6, 7, 8 in Agriculture Years (YYYY-YY). Indicators 1-4 have only 1 (all) in Agriculture Years. Calendar years ("PLFS YYYY") have no quarter_code, so do not pass it for them.
             For frequency_code=2 (Quarterly bulletin): use to filter by specific quarter.
             Do NOT use for frequency_code=3 (Monthly) — use month_code instead.
             Comma-separated for multiple values.
@@ -127,7 +127,7 @@
           description: >
             Only for frequency_code=1 (Annual). Not available for Quarterly bulletin or Monthly.
             1=PS+SS (principal + subsidiary status), 2=CWS (current weekly status).
-            indicator_codes 1-4 have both; indicator_code=5 has only 1 (PS+SS); indicator_codes 6-8 have only 2 (CWS).
+            indicator_codes 1-4 have both; indicator_codes 6-8 have only 2 (CWS).
             Comma-separated for multiple values.
           schema:
             type: string
@@ -137,7 +137,7 @@
           description: >
             Only for frequency_code=1 (Annual). Not available for Quarterly bulletin or Monthly.
             1=All, 2=Hinduism, 3=Islam, 4=Christianity, 5=Sikhism.
-            Breakdown is for indicator_codes 1-3 only (indicator_codes 4-8 have only 1=All in Agriculture Years and none in calendar years).
+            Breakdown is for indicator_codes 1-3 only (indicator_codes 4 and 6-8 have only 1=All in Agriculture Years and none in calendar years).
             Comma-separated for multiple values.
           schema:
             type: string
@@ -147,7 +147,7 @@
           description: >
             Only for frequency_code=1 (Annual). Not available for Quarterly bulletin or Monthly.
             1=All, 2=Scheduled Tribe, 3=Scheduled Caste, 4=Other Backward Class, 5=Others.
-            Breakdown is for indicator_codes 1-3 only (indicator_codes 4-8 have only 1=All in Agriculture Years and none in calendar years).
+            Breakdown is for indicator_codes 1-3 only (indicator_codes 4 and 6-8 have only 1=All in Agriculture Years and none in calendar years).
             Comma-separated for multiple values.
           schema:
             type: string
@@ -158,7 +158,7 @@
             Only for frequency_code=1 (Annual). Not available for Quarterly bulletin or Monthly.
             1=Not literate, 2=Literate & upto primary, 3=Middle, 4=Secondary, 5=Higher secondary,
             6=Diploma/certificate, 7=Graduate, 8=Post graduate & above, 9=Secondary & above, 0=All.
-            Breakdown is for indicator_codes 1-3 only (indicator_codes 4-8 have only 0=All in Agriculture Years and none in calendar years).
+            Breakdown is for indicator_codes 1-3 only (indicator_codes 4 and 6-8 have only 0=All in Agriculture Years and none in calendar years).
             Comma-separated for multiple values.
           schema:
             type: string
@@ -182,8 +182,8 @@
         - name: employee_contract_code
           in: query
           description: >
-            Only for frequency_code=1 (Annual). Codes 1-4: indicator_code=5 (Employment conditions of regular wage/salaried employees, Agriculture Years)
-            and indicator_code=4 (Percentage distribution of workers, calendar years "PLFS YYYY" only). Code 5=all is used in other Agriculture-Year rows. Comma-separated for multiple values.
+           Only for frequency_code=1 (Annual) AND indicator_code=4 (Percentage distribution of workers).
+           Codes 1-4: calendar years "PLFS YYYY" only. Code 5=all is used in Agriculture-Year rows. Comma-separated for multiple values.
           schema:
             type: string
             pattern: ^\d+(,\d+)*$
@@ -225,7 +225,7 @@
           in: query
           description: >
             Only for frequency_code=1(Annual) or 2(Quarterly) AND indicator_code=4 (Percentage distribution of workers).
-            Codes 1-14 (annual: Agriculture Years only, not calendar years; quarterly: only 1, 4, 9, 14). indicator_code=5 is stored with code 2 (industry: 05-99). Comma-separated for multiple values.
+            Codes 1-14 (annual: Agriculture Years only, not calendar years; quarterly: only 1, 4, 9, 14). Comma-separated for multiple values.
           schema:
             type: string
             pattern: ^\d+(,\d+)*$
