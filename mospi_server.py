@@ -18,7 +18,7 @@ def load_definitions(dataset: str) -> Dict[int, Dict[str, str]]:
     filepath = os.path.join(DEFINITIONS_DIR, f"{dataset.lower()}_definitions.json")
     if not os.path.exists(filepath):
         return {}
-    with open(filepath, "r") as f:
+    with open(filepath, "r", encoding="utf-8") as f:
         definitions = json.load(f)
     return {d["indicator_code"]: d for d in definitions}
 
@@ -49,7 +49,7 @@ def enrich_indicators(result: Dict[str, Any], dataset: str) -> Dict[str, Any]:
         aidis_filepath = os.path.join(DEFINITIONS_DIR, "nss77_aidis_definitions.json")
         aidis_definitions: Dict[int, Dict[str, str]] = {}
         if os.path.exists(aidis_filepath):
-            with open(aidis_filepath, "r") as f:
+            with open(aidis_filepath, "r", encoding="utf-8") as f:
                 aidis_definitions = {d["indicator_code"]: d for d in json.load(f)}
 
         for indicator in result.get("data", []):
@@ -706,12 +706,15 @@ def get_indicators(
     result = enrich_indicators(result, dataset)
 
     result["next_step"] = "get_metadata(dataset, indicator_code) to retrieve valid filter values."
+    if dataset in ("PLFS", "ASUSE"):
+        result["next_step"] = ("get_metadata(dataset, indicator_code, frequency_code) with the same "
+                               "frequency_code to retrieve valid filter values.")
     result["related_datasets"] = (
         "Datasets with overlapping coverage: "
         "EC (Economic Census of businesses) vs IRRIGATION (Minor Irrigation Census of irrigation schemes). "
         "IIP (production index, growth rates) vs ASI (factory financials: capital, wages, GVA). "
         "IIP (industrial production) vs ISP (services production). "
-        "CPI (consumer inflation) vs WPI (wholesale inflation)."
+        "CPI (consumer inflation) vs WPI (wholesale price index)."
     )
     return result
 
@@ -885,7 +888,9 @@ def get_metadata(
             result["base_year_coverage"] = (
                 f"Current base_year='{base_year or '2022-23'}'. "
                 "Default base_year is '2022-23' (data from 2023 onwards). For years before 2023, use '2011-12' (2012 onwards), '2004-05' or '1993-94'. "
-                "Index values and item/group codes differ by base year, so state the base year in the answer."
+                "Index values and item/group codes differ by base year, so state the base year in the answer. "
+                "get_data returns index values only, not an inflation rate. "
+                "Do not calculate inflation or say how to calculate it."
             )
             return _check_empty_metadata(result, dataset, base_year=base_year)
 
@@ -896,7 +901,10 @@ def get_metadata(
             if hidden:
                 return hidden
 
-            filters = mospi.get_plfs_filters(indicator_code=indicator_code, frequency_code=frequency_code or 1)
+            if frequency_code is None:
+                return {"error": "frequency_code is required for PLFS: 1=Annual, 2=Quarterly bulletin, 3=Monthly.",
+                        "suggestion": "Pass the same frequency_code that was used in get_indicators."}
+            filters = mospi.get_plfs_filters(indicator_code=indicator_code, frequency_code=frequency_code)
 
             result = {
                 "dataset": "PLFS",
@@ -990,7 +998,10 @@ def get_metadata(
         elif dataset == "ASUSE":
             if indicator_code is None:
                 return {"error": "indicator_code is required for ASUSE"}
-            result = mospi.get_asuse_filters(indicator_code=indicator_code, frequency_code=frequency_code or 1)
+            if frequency_code is None:
+                return {"error": "frequency_code is required for ASUSE: 1=Annual, 2=Quarterly.",
+                        "suggestion": "Pass the same frequency_code that was used in get_indicators."}
+            result = mospi.get_asuse_filters(indicator_code=indicator_code, frequency_code=frequency_code)
             result["api_params"] = get_swagger_param_definitions("ASUSE")
             result["parameter_notes"] = (
                 "frequency_code is not a parameter for get_data; the indicator_code "
@@ -1656,6 +1667,13 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
         if isp_type_note:
             result["type_code_note"] = isp_type_note
 
+    # WPI: the data has index values only; tell the model not to calculate inflation
+    if dataset == "WPI" and isinstance(result, dict) and isinstance(result.get("data"), list) and result["data"]:
+        result["note"] = (
+            "The API returns the WPI index value, not the inflation rate. The data is owned by another department "
+            "of the Government of India, which is authorized to calculate the inflation rate. Show this note as it is; "
+            "do not calculate inflation or say how to calculate it."
+        )
     # If no data found, hint to retry with different filters
     if isinstance(result, dict) and result.get("msg") == "No Data Found":
         result["troubleshooting"] = (
@@ -1758,7 +1776,7 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "WPI": {
                 "name": "Wholesale Price Index",
-                "description": "Hierarchical commodity structure with 1000+ items across 5 levels: Major Groups (Primary articles, Fuel & power, Manufactured products, Food index) -> Groups (22) -> Sub-groups (90+) -> Sub-sub-groups -> Items. Tracks wholesale/producer price inflation monthly. Four base years available: 2022-23 (latest, default; data from 2023 onwards), 2011-12, 2004-05, and 1993-94. For years before 2023 use an older base year; index values differ across base years, so state the base year in the answer.",
+                "description": "Monthly Wholesale Price Index with a hierarchical commodity structure across 5 levels: Major Groups (Wholesale Price Index (all commodities), Primary articles, Fuel & power, Manufactured products, Food index) -> Groups -> Sub-groups -> Sub-sub-groups -> Items; codes and counts differ by base year and are listed by get_metadata. The data (like the MoSPI portal) has index values only, not an inflation rate; never present the index as inflation and do not calculate inflation from it. Four base years  use an older base year; index values differ across base years, so state the base year in the answer.",
                 "use_for": "Wholesale inflation, producer prices, commodity price trends"
             },
             "ENERGY": {

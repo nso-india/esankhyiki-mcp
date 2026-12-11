@@ -262,7 +262,7 @@ class MoSPI:
                 "Latest base_year is '2024'. "
                 "base_year='2024': Latest data (2026+), new hierarchical structure (division/class/sub_class). "
                 "base_year='2012': Data up to 2025. base_year='2010': Historical data. "
-                "Each base year covers a different time period."
+                "Each base year covers a different time period. "
                 "This list is the same whatever base_year or level is passed. "
                 "For divisions, groups, classes, sub-classes and items call get_metadata(dataset='CPI', base_year=..., level=...); "
                 "use the codes it returns (division_code 0 = CPI (General), the overall index)."
@@ -605,7 +605,8 @@ class MoSPI:
                 "base_year='2004-05': Data from 2005 to 2017. "
                 "base_year='1993-94': Historical data from 1994 to 2010. "
                 "Index values and item/group codes differ by base year, so always pass base_year with code filters "
-                "and state the base year in the answer."
+                "and state the base year in the answer. "
+                "The data has index values only, not an inflation rate (the portal also shows only the index)."
             )
             return result
         except requests.RequestException as e:

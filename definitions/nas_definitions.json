@@ -1,167 +1,167 @@
 [
   {
     "indicator_code": 1,
-    "name": "Gross Value Added",
-    "description": "Value of output less intermediate consumption, at basic prices. Available by industry (industry_code). GVA at basic prices plus net taxes on products gives GDP at market prices."
+    "name": "Gross Value Added (GVA)",
+    "description": "Gross Value Added (GVA) represents the value of output produced by an industry or sector after deducting the value of intermediate consumption during a specified accounting period. It measures the contribution of the industry or sector to the economy."
   },
   {
     "indicator_code": 2,
     "name": "Net Taxes on Products",
-    "description": "Taxes on products less subsidies on products. Added to GVA at basic prices to get GDP at market prices."
+    "description": "Net Taxes on Products represent the difference between taxes on products and subsidies on products during a specified accounting period."
   },
   {
     "indicator_code": 3,
     "name": "Taxes on Products",
-    "description": "Taxes payable per unit of a good or service produced or traded, such as GST, excise and customs duties (national level). For the state-level figure use indicator_code 33."
+    "description": "Taxes on Products comprise taxes payable on goods and services in connection with their production, sale, purchase, transfer or use. These taxes are generally levied on the quantity or value of goods and services."
   },
   {
     "indicator_code": 4,
     "name": "Subsidies on Products",
-    "description": "Subsidies payable per unit of a good or service produced or imported, such as food, fertiliser and fuel subsidies (national level). For the state-level figure use indicator_code 34."
+    "description": "Subsidies on Products represent payments made by the government to producers in relation to the production or sale of specific goods and services. Such subsidies are generally determined on the basis of the quantity or value of the goods and services produced or sold."
   },
   {
     "indicator_code": 5,
-    "name": "Gross Domestic Product",
-    "description": "Gross Domestic Product at market prices: GVA at basic prices plus net taxes on products. On the expenditure side it equals PFCE + GFCE + gross capital formation (GFCF, change in stock, valuables) + exports - imports, with any discrepancy shown separately."
+    "name": "Gross Domestic Product (GDP)",
+    "description": "Gross Domestic Product (GDP) at market prices represents the total value of all final goods and services produced within the domestic territory of the country during a specified accounting period. It is calculated as the sum of Gross Value Added at basic prices across all industries, plus taxes on products, less subsidies on products."
   },
   {
     "indicator_code": 6,
-    "name": "Consumption of Fixed Capital",
-    "description": "Decline in the value of fixed assets during the period through normal wear and tear and obsolescence (depreciation). GDP less CFC gives NDP."
+    "name": "Consumption of Fixed Capital (CFC)",
+    "description": "Consumption of Fixed Capital (CFC) represents the decline in the current value of the stock of fixed assets owned and used by producers during an accounting period, resulting from physical deterioration, normal obsolescence or normal accidental damage."
   },
   {
     "indicator_code": 7,
-    "name": "Net Domestic Product",
-    "description": "Net Domestic Product: GDP less consumption of fixed capital."
+    "name": "Net Domestic Product (NDP)",
+    "description": "Net Domestic Product (NDP) represents the value of goods and services produced within the domestic territory of the country during a specified accounting period, after deducting Consumption of Fixed Capital from Gross Domestic Product."
   },
   {
     "indicator_code": 8,
-    "name": "Gross Capital Formation by Industry of Use",
-    "description": "Gross capital formation (GFCF plus change in stock plus valuables) classified by the industry that uses the assets."
+    "name": "Gross Capital Formation (GCF) by Industry of Use",
+    "description": "Gross Capital Formation (GCF) by Industry of Use represents the total value of gross additions to the capital stock of the economy during an accounting period, classified according to the industry in which the capital goods are used. It comprises Gross Fixed Capital Formation, Changes in Inventories and Net Acquisitions of Valuables."
   },
   {
     "indicator_code": 9,
-    "name": "Gross Fixed Capital Formation",
-    "description": "Acquisitions less disposals of fixed assets (buildings, machinery and equipment, intellectual property products) by resident producers during the period."
+    "name": "Gross Fixed Capital Formation (GFCF)",
+    "description": "Gross Fixed Capital Formation (GFCF) represents the total value of acquisitions, less disposals, of fixed assets by producers during an accounting period. Fixed assets are produced assets intended for use in production for more than one year."
   },
   {
     "indicator_code": 10,
-    "name": "Private Final Consumption Expenditure",
-    "description": "Spending by households and non-profit institutions serving households on consumption goods and services."
+    "name": "Private Final Consumption Expenditure (PFCE)",
+    "description": "Private Final Consumption Expenditure (PFCE) represents the expenditure incurred by resident households and Non-Profit Institutions Serving Households (NPISHs) on goods and services for the direct satisfaction of individual needs and wants during an accounting period."
   },
   {
     "indicator_code": 11,
-    "name": "Government Final Consumption Expenditure",
-    "description": "Government spending on goods and services for collective and individual consumption, less sales."
+    "name": "Government Final Consumption Expenditure (GFCE)",
+    "description": "Government Final Consumption Expenditure (GFCE) represents the expenditure incurred by general government on goods and services for providing individual and collective services to the community. It is measured as the value of government output less sales and other relevant receipts, together with expenditure on goods and services purchased for final consumption."
   },
   {
     "indicator_code": 12,
-    "name": "Change in Stock",
-    "description": "Value of goods added to inventories less goods withdrawn from inventories during the period."
+    "name": "Changes in Inventories",
+    "description": "Changes in Inventories represent the value of additions to inventories less withdrawals from inventories during an accounting period. Inventories include stocks of raw materials, work-in-progress, finished goods and goods held for resale. The estimates account for changes in inventory values and exclude holding gains or losses."
   },
   {
     "indicator_code": 13,
-    "name": "Valuables",
-    "description": "Acquisitions less disposals of valuables (precious metals, stones, jewellery) held as stores of value."
+    "name": "Net Acquisitions of Valuables",
+    "description": "Net Acquisitions of Valuables represent the value of acquisitions of valuables less disposals of valuables during an accounting period. Valuables are produced assets held primarily as stores of value and include items such as precious metals, precious stones, jewellery, works of art and antiques."
   },
   {
     "indicator_code": 14,
-    "name": "Export of Goods and Services",
-    "description": "Value of goods and services sold by residents to the rest of the world."
+    "name": "Exports of Goods and Services",
+    "description": "Exports of Goods and Services represent the value of goods and services supplied by resident units of the domestic economy to non-resident units during an accounting period."
   },
   {
     "indicator_code": 15,
-    "name": "Import of Goods and Services",
-    "description": "Value of goods and services bought by residents from the rest of the world."
+    "name": "Imports of Goods and Services",
+    "description": "Imports of Goods and Services represent the value of goods and services acquired by resident units of the domestic economy from non-resident units during an accounting period."
   },
   {
     "indicator_code": 16,
-    "name": "Primary Income Receivable Net From Row",
-    "description": "Compensation of employees and property income received from the rest of the world less that paid to it. GDP plus this item gives GNI."
+    "name": "Net Primary Income from Rest of the World",
+    "description": "Net Primary Income from the Rest of the World represents the difference between primary income receivable by resident institutional units from non-residents and primary income payable by resident institutional units to non-residents. Primary income includes compensation of employees and property income, among other relevant income transactions."
   },
   {
     "indicator_code": 17,
-    "name": "Gross National Income",
-    "description": "Gross National Income: GDP plus net primary income receivable from the rest of the world."
+    "name": "Gross National Income (GNI)",
+    "description": "Gross National Income (GNI) represents the total primary income earned by resident institutional units of the country during an accounting period. It is calculated as Gross Domestic Product plus net primary income receivable from the Rest of the World."
   },
   {
     "indicator_code": 18,
-    "name": "Other Current Transfers Net From Row",
-    "description": "Current transfers (such as remittances and grants) received from the rest of the world less those paid to it. GNI plus this item gives GNDI."
+    "name": "Net Other Current Transfers from Rest of the World",
+    "description": "Net Other Current Transfers from the Rest of the World represent the difference between other current transfers receivable by resident institutional units from non-residents and such transfers payable by resident institutional units to non-residents during an accounting period."
   },
   {
     "indicator_code": 19,
-    "name": "Gross National Disposable Income",
-    "description": "Gross National Disposable Income: GNI plus net other current transfers from the rest of the world."
+    "name": "Gross National Disposable Income (GNDI)",
+    "description": "Gross National Disposable Income (GNDI) represents the total income available to resident institutional units of the country for final consumption or saving during an accounting period. It is calculated as Gross National Income plus net current transfers receivable from the Rest of the World."
   },
   {
     "indicator_code": 20,
     "name": "Gross Saving",
-    "description": "Gross National Disposable Income less final consumption expenditure (private and government)."
+    "description": "Gross Saving represents the portion of Gross National Disposable Income that is not used for final consumption expenditure during an accounting period. It is calculated as Gross National Disposable Income less total final consumption expenditure."
   },
   {
     "indicator_code": 21,
-    "name": "GVA Growth Rate",
-    "description": "Growth rate of Gross Value Added at basic prices, overall and by industry (industry_code). Year-on-year growth in per cent: in the data, constant_price is real growth (at constant prices of the base year) and current_price is nominal growth (at current prices); quarterly values compare with the same quarter of the previous year."
+    "name": "Growth Rate of Gross Value Added (GVA)",
+    "description": "The Growth Rate of Gross Value Added (GVA) represents the percentage change in GVA during a specified period compared with the corresponding period of the previous year. The price basis, whether current prices or constant prices, should be specified."
   },
   {
     "indicator_code": 22,
-    "name": "GDP Growth Rate",
-    "description": "Growth rate of Gross Domestic Product at market prices. Year-on-year growth in per cent: in the data, constant_price is real growth (at constant prices of the base year) and current_price is nominal growth (at current prices); quarterly values compare with the same quarter of the previous year."
+    "name": "Growth Rate of Gross Domestic Product (GDP)",
+    "description": "The Growth Rate of Gross Domestic Product (GDP) represents the percentage change in GDP during a specified period compared with the corresponding period of the previous year. The price basis, whether current prices or constant prices, should be specified."
   },
   {
     "indicator_code": 23,
-    "name": "Gross State Domestic Product",
-    "description": "Gross State Domestic Product: GDP of a state or UT at market prices (base year 2011-12). Requires state_code."
+    "name": "Gross State Domestic Product (GSDP)",
+    "description": "Gross State Domestic Product (GSDP) at market prices represents the total value of all final goods and services produced within the geographical boundaries of a State during a specified accounting period. It is derived by adding net taxes on products attributable to the State to Gross State Value Added at basic prices."
   },
   {
     "indicator_code": 24,
-    "name": "Net State Domestic Product",
-    "description": "Net State Domestic Product: GSDP less consumption of fixed capital (base year 2011-12). Requires state_code."
+    "name": "Net State Domestic Product (NSDP)",
+    "description": "Net State Domestic Product (NSDP) represents the value of goods and services produced within the geographical boundaries of a State during a specified accounting period, after deducting Consumption of Fixed Capital from Gross State Domestic Product."
   },
   {
     "indicator_code": 25,
     "name": "Per Capita Net State Domestic Product",
-    "description": "NSDP divided by the population of the state or UT, in rupees (base year 2011-12). Requires state_code."
+    "description": "Per Capita Net State Domestic Product represents the average Net State Domestic Product per person in a State during a specified accounting period. It is calculated by dividing NSDP by the mid-year population of the State."
   },
   {
     "indicator_code": 26,
-    "name": "GSDP Growth Rate",
-    "description": "Growth rate of Gross State Domestic Product (base year 2011-12). Requires state_code. Year-on-year growth in per cent: in the data, constant_price is real growth (at constant prices of the base year) and current_price is nominal growth (at current prices)."
+    "name": "Growth Rate of Gross State Domestic Product (GSDP)",
+    "description": "The Growth Rate of Gross State Domestic Product represents the percentage change in GSDP of a State during a specified period compared with the corresponding period of the previous year. The price basis, whether current prices or constant prices, should be specified."
   },
   {
     "indicator_code": 27,
-    "name": "NSDP Growth Rate",
-    "description": "Growth rate of Net State Domestic Product (base year 2011-12). Requires state_code. Year-on-year growth in per cent: in the data, constant_price is real growth (at constant prices of the base year) and current_price is nominal growth (at current prices)."
+    "name": "Gross State Value Added (GSVA)",
+    "description": "Gross State Value Added (GSVA) represents the value of output produced by industries within the geographical boundaries of a State, less the value of intermediate consumption during a specified accounting period. It measures the contribution of industries to the State's economy."
   },
   {
     "indicator_code": 28,
-    "name": "PCNSDP Growth Rate",
-    "description": "Growth rate of Per Capita Net State Domestic Product (base year 2011-12). Requires state_code. Year-on-year growth in per cent: in the data, constant_price is real growth (at constant prices of the base year) and current_price is nominal growth (at current prices)."
+    "name": "Net State Value Added (NSVA)",
+    "description": "Net State Value Added (NSVA) represents Gross State Value Added less Consumption of Fixed Capital during a specified accounting period. It reflects the net contribution of industries to the State's economy after accounting for the consumption of fixed assets."
   },
   {
     "indicator_code": 29,
-    "name": "Gross State Value Added",
-    "description": "Gross State Value Added: GVA of a state or UT at basic prices, by industry (base year 2011-12). Requires state_code."
+    "name": "Per Capita Gross State Domestic Product",
+    "description": "Per Capita Gross State Domestic Product represents the average Gross State Domestic Product per person in a State during a specified accounting period. It is calculated by dividing GSDP by the mid-year population of the State."
   },
   {
     "indicator_code": 30,
-    "name": "Net State Value Added",
-    "description": "Net State Value Added: GSVA less consumption of fixed capital (base year 2011-12). Requires state_code."
+    "name": "Growth Rate of Net State Domestic Product (NSDP)",
+    "description": "The Growth Rate of Net State Domestic Product represents the percentage change in NSDP of a State during a specified period compared with the corresponding period of the previous year. The price basis, whether current prices or constant prices, should be specified."
   },
   {
     "indicator_code": 31,
-    "name": "Per Capita GSDP (Rs.)",
-    "description": "GSDP divided by the population of the state or UT, in rupees (base year 2011-12). Requires state_code."
+    "name": "Gross State Value Added by Industry",
+    "description": "Gross State Value Added by Industry represents the value of output produced by a particular industry within a State, less the value of intermediate consumption by that industry during a specified accounting period. It indicates the contribution of the respective industry to the State economy."
   },
   {
     "indicator_code": 33,
-    "name": "Taxes on Products (state level)",
-    "description": "Taxes payable per unit of a good or service, at state level (base year 2011-12). Requires state_code. For the national figure use indicator_code 3."
+    "name": "Taxes on Products at State Level",
+    "description": "Taxes on Products at State Level represent taxes attributable to the State that are levied on goods and services in connection with their production, sale, purchase, transfer or use. These taxes are considered in the estimation of net taxes on products for deriving GSDP at market prices."
   },
   {
     "indicator_code": 34,
-    "name": "Subsidies on Products (state level)",
-    "description": "Subsidies payable per unit of a good or service, at state level (base year 2011-12). Requires state_code. For the national figure use indicator_code 4."
+    "name": "Subsidies on Products at State Level",
+    "description": "Subsidies on Products at State Level represent subsidies attributable to the State that are provided by the government to producers in relation to the production or sale of specific goods and services. These subsidies are deducted from taxes on products while deriving net taxes on products."
   }
 ]
