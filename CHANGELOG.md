@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
+### Removed
+- EC (Economic Census) temporarily disabled. Total datasets: 34 -> 33.
 ### Fixed
 - Definitions files are now read as UTF-8 (`load_definitions` and the NSS77 AIDIS file), so characters like ’ are no longer garbled on Windows ("employerâ€™s").
 - PLFS/ASUSE: `get_metadata` without `frequency_code` silently returned the Annual filters. It now returns an error asking for `frequency_code`, and the `get_indicators` `next_step` says to pass the same `frequency_code` to `get_metadata`.
