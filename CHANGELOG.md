@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
+## Fixed
+-NAS (O-04): a comma-separated indicator_code (e.g. '21,22') gave HTTP 500 from the API, although the docs said it was allowed. get_data now calls the API once per code and merges the rows (SPLIT_MULTI_VALUE_PARAMS in mospi_server.py; other datasets can be added there). If some codes fail, they are listed in indicator_code_errors. swagger_user_nas.yaml (v1.0.13 -> v1.0.14) and the NAS notes say so.
+-PLFS (O-06): annual Agriculture Year queries (e.g. year='2023-24') returned "No Data Found", because the API uses Calendar Year when year_type_code is not sent. year='all' also returned only the calendar years. get_data now sends year_type_code from the year format (2023-24 -> 1, 2024 / PLFS 2024 -> 2). For year='all', both year types are returned.
+PLFS swagger (v1.0.14 -> v1.0.15): year_type_code text explains the above. Filter texts for indicator 4 breakdowns, nco_division_code and monthly year_type_code corrected to match the DB.
+-ENVSTATS: get_indicators listed 126 indicators, but the MoSPI portal shows only the ones with viz_status=Active (98 now; e.g. 5 and 13 are not shown). get_envstats_indicators in client.py now asks for viz_status=Active like the portal, and get_metadata / get_data return a "not available" error for other indicator codes (the list is read from the API, not hard-coded). The "126 indicators" texts were removed.
+ENVSTATS (F-41, O-03): a state query returned all states instead of the asked state. The swagger used wrong filter names (state instead of state_code, etc.). swagger_user_envstats.yaml (v1.0.0 -> v1.0.1) now uses the names the MoSPI portal sends (get_metadata name + _code, e.g. state_code, wetland_area_type_code), and get_data also accepts the names without _code.
+
 ### Removed
 - EC (Economic Census) temporarily disabled. Total datasets: 34 -> 33.
 ### Fixed

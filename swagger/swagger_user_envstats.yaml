@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: Environment Statistics
-  version: 1.0.0
+  version: 1.0.1
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -12,7 +12,9 @@ paths:
     get:
       summary: Get data for an indicator
       description: "- **Required:** `indicator_code`  \n- **Filters (optional):**\
-        \ All parameters below (without _code suffix, keeping API typos)\n"
+        \ Parameter names are the get_metadata filter names with the _code suffix (state\
+        \ -> state_code, wetland_area_type -> wetland_area_type_code), as the MoSPI portal\
+        \ sends them; API typos are kept. Pass the ids from get_metadata.\n"
       parameters:
       - in: query
         name: indicator_code
@@ -20,323 +22,325 @@ paths:
         schema:
           type: integer
           pattern: ^\d+$
-        description: Indicator code (primary filter, single value only)
+        description: "Indicator code (primary filter, single value only)"
+      - in: query
+        name: state_code
+        schema:
+          type: integer
+          pattern: ^\d+(,\d+)*$
+        description: "State/UT code (the 'state' id from get_metadata). Comma-separated values allowed."
+      - in: query
+        name: sub_indicator_code
+        schema:
+          type: integer
+          pattern: ^\d+(,\d+)*$
+        description: "Sub-indicator code (the 'sub_indicator' id from get_metadata). Comma-separated values allowed."
+      - in: query
+        name: wetland_area_type_code
+        schema:
+          type: integer
+          pattern: ^\d+(,\d+)*$
+        description: "Wetland type code (the 'wetland_area_type' id from get_metadata, e.g. 8 = Tank/Pond). Comma-separated values allowed."
       - in: query
         name: year
         schema:
           type: string
           description: "Year as stored for the indicator: YYYY (e.g. 2022) or financial year YYYY-YY (e.g. 2020-21). Comma-separated values allowed. Check get_metadata for valid years of the indicator."
       - in: query
-        name: wetland_area_type
-        schema:
-          type: string
-        description: Filter by wetland area type (Lake, Tank, etc.)
-      - in: query
-        name: month
+        name: sector_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: quarter
+        name: area_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: state
+        name: basin_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: region
+        name: carbon_pool_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: sector
+        name: cities_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: sub_indicator
+        name: commodity_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: livestock_marine_products
+        name: cultivated_area_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: area
+        name: emission_source_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: area_type
+        name: fertilizer_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: basin
+        name: foodgrains_code
+        schema:
+          type: integer
+          pattern: ^\d+(,\d+)*$
+        description: "Foodgrain code (Rice, Wheat, etc.; the 'foodgrains' id from get_metadata)."
+      - in: query
+        name: fuel_mineral_sub_cate_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: broad_discipline
+        name: fuel_type_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: carbon_pool
+        name: hazardous_waste_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: causes
+        name: land_degradation_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: cities
+        name: land_use_category_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: commodity
+        name: lenght_of_road_code
+        schema:
+          type: integer
+          pattern: ^\d+(,\d+)*$
+        description: "API uses typo \"lenght\" not \"length\""
+      - in: query
+        name: livestock_marine_products_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: cultivated_area
+        name: major_discipline_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: emission_source
+        name: metalic_mineral_sub_cate_code
+        schema:
+          type: integer
+          pattern: ^\d+(,\d+)*$
+        description: "API uses typo \"metalic\" not \"metallic\""
+      - in: query
+        name: minerals_category_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: fertilizer
+        name: minerals_metal_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: foodgrain
+        name: month_code
+        schema:
+          type: integer
+          pattern: ^\d+(,\d+)*$
+        description: "Month code (the 'month' id from get_metadata)."
+      - in: query
+        name: movement_by_road_transport_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: fuel_mineral_sub_cate
+        name: nfhs_round_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: fuel_type
+        name: nonmetalic_minerl_sub_cate_code
+        schema:
+          type: integer
+          pattern: ^\d+(,\d+)*$
+        description: "API uses typos \"nonmetalic\" and \"minerl\""
+      - in: query
+        name: ore_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: foodgrains
-        schema:
-          type: string
-        description: Filter by foodgrains type (Rice, Wheat, etc.)
-      - in: query
-        name: hazardous_waste
+        name: ozone_depleting_substance_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: land_cover
+        name: pesticides_insecticides_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: land_degradation
+        name: phylum_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: land_use_category
+        name: region_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: land_use_sub_category
+        name: revenue_realised_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: lenght_of_road
-        schema:
-          type: integer
-          pattern: ^\d+(,\d+)*$
-        description: API uses typo "lenght" not "length"
-      - in: query
-        name: major_discipline
+        name: river_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: metalic_mineral_sub_cate
-        schema:
-          type: integer
-          pattern: ^\d+(,\d+)*$
-        description: API uses typo "metalic" not "metallic"
-      - in: query
-        name: minerals_category
+        name: river_length_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: minerals_metal
+        name: scheme_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: monitoring_station
+        name: slums_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: movement_by_road_transport
+        name: soil_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: nfhs_round
+        name: source_drinking_water_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: nonmetalic_minerl_sub_cate
-        schema:
-          type: integer
-          pattern: ^\d+(,\d+)*$
-        description: API uses typos "nonmetalic" and "minerl"
-      - in: query
-        name: ore
+        name: source_irrigation_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: ozone_depleting_substance
+        name: source_power_generation_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: pesticides_insecticides
+        name: species_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: phylum
+        name: sub_basin_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: period
-        schema:
-          type: string
-          pattern: ^[A-Za-z]+(,[A-Za-z]+)*$
-        description: Filter by period (Annual/Quarterly/Monthly)
-      - in: query
-        name: ramsar_site
-        schema:
-          type: string
-        description: Filter by Ramsar wetland site name
-      - in: query
-        name: revenue_realised
+        name: subsidy_scheme_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: risk_category
+        name: towns_code
+        schema:
+          type: integer
+          pattern: ^\d+(,\d+)*$
+        description: "Town type code (Statutory towns, Census towns, etc.; the 'towns' id from get_metadata)."
+      - in: query
+        name: type_of_coal_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: risk_status
+        name: vehicles_registered_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: river
+        name: quarter_code
+        schema:
+          type: integer
+          pattern: ^\d+(,\d+)*$
+        description: "Quarter code (the 'quarter' id from get_metadata)."
+      - in: query
+        name: land_cover_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: river_length
+        name: ramsar_site_code
+        schema:
+          type: integer
+          pattern: ^\d+(,\d+)*$
+        description: "Ramsar site code (the 'ramsar_site' / 'site' id from get_metadata)."
+      - in: query
+        name: risk_status_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: scheme
+        name: risk_category_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: site
+        name: causes_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: slums
+        name: broad_discipline_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: soil
+        name: zone_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: source_drinking_water
+        name: land_use_sub_category_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: source_irrigation
+        name: area_type_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: source_power_generation
+        name: monitoring_station_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: species
+        name: iucn_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$
       - in: query
-        name: sub_basin
-        schema:
-          type: integer
-          pattern: ^\d+(,\d+)*$
-      - in: query
-        name: subsidy_scheme
-        schema:
-          type: integer
-          pattern: ^\d+(,\d+)*$
-      - in: query
-        name: type_of_coal
-        schema:
-          type: integer
-          pattern: ^\d+(,\d+)*$
-      - in: query
-        name: towns
-        schema:
-          type: string
-        description: Filter by town type (Statutory towns, Census towns, etc.)
-      - in: query
-        name: vehicles_registered
-        schema:
-          type: integer
-          pattern: ^\d+(,\d+)*$
-      - in: query
-        name: zone
+        name: iucn_red_list_code
         schema:
           type: integer
           pattern: ^\d+(,\d+)*$

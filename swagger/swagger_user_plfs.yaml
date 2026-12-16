@@ -1,7 +1,7 @@
   openapi: 3.0.1
   info:
     title: Periodic Labour Force Survey (PLFS)
-    version: 1.0.14
+    version: 1.0.15
   servers:
   - url: https://api.mospi.gov.in/
   tags:
@@ -117,7 +117,8 @@
         - name: year_type_code
           in: query
           description: >
-            Year type classification. 1=Agriculture Year (YYYY-YY), 2=Calendar Year ("PLFS YYYY"). Applies to annual data. Quarterly rows have no year_type_code (NULL); monthly rows are mostly 2 or NULL.
+            Year type classification. 1=Agriculture Year (YYYY-YY), 2=Calendar Year ("PLFS YYYY"). Applies to annual data. Quarterly rows have no year_type_code (NULL); monthly rows are 2 or NULL.
+            The data API treats a missing year_type_code as 2 (Calendar Year). For annual data the MCP server sets it from the year format when it is omitted (YYYY-YY -> 1, YYYY or "PLFS YYYY" -> 2); year='all' or a mix of both formats returns both year types.
             Comma-separated for multiple values.
           schema:
             type: string
@@ -167,7 +168,7 @@
           in: query
           description: >
             Applicable when frequency_code=1 or 2 AND indicator_code=4 (Percentage distribution of workers).
-            Returns empty for any other indicator_code or frequency. Codes 1-4. Comma-separated for multiple values.
+            Other indicator_codes have only 4 (all) in Agriculture Years and none in calendar years; Monthly has none. Codes 1-4 (4=all). Comma-separated for multiple values.
           schema:
             type: string
             pattern: ^\d+(,\d+)*$
@@ -175,7 +176,7 @@
           in: query
           description: >
             Only for frequency_code=1 (Annual) AND indicator_code=4 (Percentage distribution of workers).
-            Returns empty for any other indicator_code or frequency. Codes 1-6. Comma-separated for multiple values.
+            Other indicator_codes have only 6 (all) in Agriculture Years and none in calendar years. Codes 1-6 (6=all). Comma-separated for multiple values.
           schema:
             type: string
             pattern: ^\d+(,\d+)*$
@@ -191,7 +192,7 @@
           in: query
           description: >
             Only for frequency_code=1 (Annual) AND indicator_code=4 (Percentage distribution of workers), Agriculture Years (YYYY-YY) only.
-            Returns empty for any other indicator_code or frequency, and for calendar years. Codes 1-6. Comma-separated for multiple values.
+            Other indicator_codes have only 6 (all); calendar years have none. Codes 1-6 (6=all). Comma-separated for multiple values.
           schema:
             type: string
             pattern: ^\d+(,\d+)*$
@@ -199,7 +200,7 @@
           in: query
           description: >
             Only for frequency_code=1 (Annual) AND indicator_code=4 (Percentage distribution of workers).
-            Returns empty for any other indicator_code or frequency. Codes 1-9. Comma-separated for multiple values.
+            Other indicator_codes have only 9 (all) in Agriculture Years and none in calendar years. Codes 1-9 (9=all). Comma-separated for multiple values.
           schema:
             type: string
             pattern: ^\d+(,\d+)*$
@@ -207,7 +208,7 @@
           in: query
           description: >
             Only for frequency_code=1 (Annual) AND indicator_code=4 (Percentage distribution of workers).
-            Returns empty for any other indicator_code or frequency. Codes 1-22 (calendar years "PLFS YYYY": 1-21). Comma-separated for multiple values.
+            Other indicator_codes have only 1 (All) in Agriculture Years and none in calendar years. Codes 1-22 (1=All; calendar years "PLFS YYYY": 1-21, no 22). Comma-separated for multiple values.
           schema:
             type: string
             pattern: ^\d+(,\d+)*$
@@ -215,8 +216,8 @@
           in: query
           description: >
             Only for frequency_code=1 (Annual) AND indicator_code=4 (Percentage distribution of workers).
-            Returns empty for any other indicator_code or frequency. Agriculture Years (YYYY-YY): codes 1-11 (1=all, 2-11=NCO Division 1-9 and X).
-            Calendar years ("PLFS YYYY"): codes 12-188 (sub-divisions, 3-digit NCO codes, divisions, 188=total). Codes other than 1 are All India (state_code=99) only.
+            Other indicator_codes have only 1 (all) in Agriculture Years and none in calendar years. Agriculture Years (YYYY-YY): codes 1-11 (1=all, 2-11=NCO Division 1-9 and X).
+            Calendar years ("PLFS YYYY"): codes 12-188 (sub-divisions, 3-digit NCO codes, divisions, 188=total). Codes other than 1 (Agriculture-Year codes 2-11 and all calendar-year codes) are All India (state_code=99) only.
             Comma-separated for multiple values.
           schema:
             type: string
