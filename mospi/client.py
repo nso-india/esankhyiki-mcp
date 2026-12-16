@@ -891,12 +891,14 @@ class MoSPI:
     def get_envstats_indicators(self) -> Dict[str, Any]:
         """Fetch list of Environment Statistics indicators from MoSPI API.
 
-        Returns 126 indicators covering climate, biodiversity, pollution,
-        resources, disasters, health, and environmental expenditure.
+        Returns the indicators shown on the MoSPI portal (viz_status=Active, as the portal
+        requests them) covering climate, biodiversity, pollution, resources, disasters,
+        health, and environmental expenditure.
         """
         try:
             response = self.session.get(
                 f"{self.base_url}/api/env/getEnvStatsIndicatorList",
+                params={"viz_status": "Active"},
                 timeout=30
             )
             response.raise_for_status()
@@ -908,7 +910,7 @@ class MoSPI:
         """Fetch available Environment Statistics filters for given indicator.
 
         Args:
-            indicator_code: Indicator code (1-132)
+            indicator_code: Indicator code (from get_envstats_indicators)
         """
         params = {"indicator_code": indicator_code}
 

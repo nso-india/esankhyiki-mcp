@@ -514,6 +514,16 @@ async def test_get_data_ec_invalid_indicator(mcp_target):
 
 # ---------------------------------------------------------------------------
 
+async def test_get_data_plfs_agriculture_year_without_year_type(mcp_target):
+    """get_data (O-06): an Agriculture Year (YYYY-YY) works without year_type_code; the server sets it to 1."""
+    data = await call(mcp_target, "get_data", {"dataset": "PLFS", "filters": {
+        "frequency_code": "1", "indicator_code": "3", "year": "2023-24", "state_code": "99",
+        "gender_code": "3", "age_code": "1", "sector_code": "3"}})
+    assert "error" not in data, data
+    assert data.get("msg") != "No Data Found", data
+    assert {r["year"] for r in data["data"]} == {"2023-24"}
+
+
 async def test_get_indicators_plfs_respects_frequency_code(mcp_target):
     """get_indicators: PLFS frequency_code returns only that set; Annual has 7 indicators (no code 5), like the portal."""
     data = await call(mcp_target, "get_indicators", {"dataset": "PLFS", "frequency_code": 1})
@@ -572,6 +582,42 @@ async def test_get_indicators_asuse_respects_frequency_code(mcp_target):
 
 
 # ---------------------------------------------------------------------------
+# ENVSTATS (health check F-41)
+# ---------------------------------------------------------------------------
+
+async def test_get_data_envstats_state_filter_applied(mcp_target):
+    """get_data (F-41 / O-03): ENVSTATS state filter returns only the requested state."""
+    data = await call(mcp_target, "get_data", {"dataset": "ENVSTATS", "filters": {
+        "indicator_code": "132", "year": "2020-21", "state": "12", "limit": "5"}})
+    assert "error" not in data, data
+    rows = data.get("data", [])
+    assert rows, data
+    assert {r.get("state") for r in rows} == {"Gujarat"}, {r.get("state") for r in rows}
+
+
+async def test_envstats_indicator_not_on_portal_is_hidden(mcp_target):
+    """get_indicators / get_data: ENVSTATS lists only the indicators shown on the portal (13 is not)."""
+    data = await call(mcp_target, "get_indicators", {"dataset": "ENVSTATS"})
+    codes = {i.get("indicator_code") for i in data.get("data", [])}
+    assert 4 in codes and 13 not in codes, sorted(codes)
+    hidden = await call(mcp_target, "get_data", {"dataset": "ENVSTATS", "filters": {"indicator_code": "13"}})
+    assert "not available" in hidden.get("error", ""), hidden
+
+
+# ---------------------------------------------------------------------------
+# NAS (health check O-04)
+# ---------------------------------------------------------------------------
+
+async def test_get_data_nas_comma_separated_indicator_code(mcp_target):
+    """get_data (O-04): NAS comma-separated indicator_code returns rows for each code instead of HTTP 500."""
+    data = await call(mcp_target, "get_data", {"dataset": "NAS", "filters": {
+        "base_year": "2022-23", "series": "Current", "frequency_code": "Quarterly",
+        "year": "2026-27", "indicator_code": "21,22"}})
+    assert "error" not in data, data
+    assert len({r.get("indicator") for r in data.get("data", [])}) == 2, data
+
+
+# ---------------------------------------------------------------------------
 # CPI base_year 2024 (health check F-03 / F-04)
 # ---------------------------------------------------------------------------
 
@@ -614,5 +660,3 @@ async def test_get_data_cpi_default_base_year_2024(mcp_target):
     )
     assert "base_year_note" in data
     assert all(row.get("base_year") == "2024" for row in data.get("data", []))
-
-

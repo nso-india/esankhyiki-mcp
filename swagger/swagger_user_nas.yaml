@@ -2,7 +2,7 @@ openapi: 3.0.1
 info:
   title: National Accounts Statistics (NAS)
 
-  version: 1.0.13
+  version: 1.0.14
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -51,7 +51,8 @@ paths:
         required: true
         in: query
         description: |
-          Enter the Indicator code(s). Comma separated for multiple values.
+          Enter the Indicator code(s). Comma separated for multiple values: the data API takes one code at a time,
+          so the MCP server calls it once per code and merges the rows.
           - Codes 1–22: National-level indicators (e.g. GDP, GVA, PFCE) — no state_code needed. Comma separated for multiple values
           - Codes 23–31, 33, 34: State-level indicators (e.g. GSDP, NSDP, GSVA) — requires state_code, base_year 2011-12 only. Code 32 is not offered. Comma separated for multiple values
         schema:

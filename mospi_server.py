@@ -328,6 +328,45 @@ YEAR_FILTER_WORKAROUND = {
     "BMW": ("year", "year", 200),
 }
 
+# Datasets whose data API gives HTTP 500 for a comma-separated value of a filter (interim, until the
+# API accepts it): dataset -> filter name. get_data makes one API call per value and merges the rows.
+SPLIT_MULTI_VALUE_PARAMS = {
+    "NAS": "indicator_code",
+}
+
+
+def _get_data_per_value(api_dataset: str, filters: Dict[str, str], param: str, values: list) -> Dict[str, Any]:
+    """Call the API once per value of param and merge the rows (meta_data: totalRecords summed,
+    totalPages the largest). Values that fail are listed in '<param>_errors'; if all fail, the
+    first error is returned."""
+    values = list(dict.fromkeys(values))  # drop repeated values
+    rows, total, pages, errors, first_error = [], 0, 1, {}, None
+    for value in values:
+        res = mospi.get_data(api_dataset, dict(filters, **{param: value}))
+        if not isinstance(res, dict) or ("error" in res and "msg" not in res):
+            errors[value] = res.get("error") if isinstance(res, dict) else str(res)
+            first_error = first_error or res
+            continue
+        if isinstance(res.get("data"), list) and res["data"]:
+            rows.extend(res["data"])
+            meta = res.get("meta_data") or {}
+            total += int(meta.get("totalRecords") or len(res["data"]))
+            pages = max(pages, int(meta.get("totalPages") or 1))
+    if not rows:
+        if len(errors) == len(values):
+            return first_error if isinstance(first_error, dict) else {"error": str(first_error)}
+        result = {"data": [], "msg": "No Data Found", "statusCode": True}
+    else:
+        result = {"data": rows,
+                  "meta_data": {"page": int(filters.get("page", 1) or 1), "totalRecords": total,
+                                "totalPages": pages, "recordPerPage": len(rows)},
+                  "msg": "Data fetched successfully", "statusCode": True}
+    if errors:
+        result[f"{param}_errors"] = errors
+    result[f"{param}_note"] = (f"The API takes one {param} at a time, so it was called once for each of "
+                               f"{','.join(values)} and the rows were merged.")
+    return result
+
 
 def _normalize_year(value: str) -> str:
     """'2026-2027', '2026/27', 'FY 2026-27' -> '2026-27'; anything else (e.g. '2016') unchanged."""
@@ -342,6 +381,39 @@ def _isp_sector_codes() -> tuple:
     all_india = _codes_named(meta, "broad_sub_sector_code", {"all india isp", "all india"})
     ai = all_india[0] if all_india else None
     return ai, sorted((c for c in set(codes) if c != ai), key=int)
+
+# ENVSTATS: get_metadata lists the filter values under names without _code (state, sub_indicator,
+# wetland_area_type, ...); the API takes the same names with _code (state_code, wetland_area_type_code),
+# as the MoSPI portal sends them. get_data adds the suffix.
+def _envstats_rename_filters(filters: Dict[str, str]) -> Dict[str, str]:
+    """Rename get_metadata filter names to the API names, in place. Returns {old: new}."""
+    valid = set(get_swagger_params("ENVSTATS"))
+    renamed = {}
+    for key in list(filters):
+        if key in valid:
+            continue
+        new = f"{key}_code"
+        if new in valid and new not in filters:
+            filters[new] = filters.pop(key)
+            renamed[key] = new
+    return renamed
+
+
+def _envstats_hidden_error(indicator_code) -> Optional[dict]:
+    """Error dict if the ENVSTATS indicator is not shown on the MoSPI portal, else None.
+
+    The portal lists only viz_status=Active indicators; the list is read from the API (cached),
+    so it follows the DB. If the list can't be read, nothing is blocked.
+    """
+    meta = _cached(("ENVSTATS", "indicators"), mospi.get_envstats_indicators)
+    codes = {str(d["indicator_code"]) for d in _iter_dicts(meta) if "indicator_code" in d}
+    code = str(indicator_code).split(",")[0].strip()
+    if codes and code and code not in codes:
+        return {
+            "error": f"ENVSTATS indicator_code={code} is not available.",
+            "suggestion": "Call get_indicators(dataset='ENVSTATS') for the indicators shown on the MoSPI portal.",
+        }
+    return None
 
 # All-India state code per dataset (datasets without one are not listed).
 ALL_INDIA_CODE = {
@@ -601,6 +673,41 @@ def _plfs_latest_year_candidates(filters: Dict[str, str], max_candidates: int = 
     if next_latest:
         order.append(next_latest)
     return order[:max_candidates]
+
+
+def _plfs_year_type(year: str) -> str:
+    """year_type_code for an annual PLFS year: '2023-24' -> '1' (Agriculture Year), 'PLFS 2024' -> '2' (Calendar Year)."""
+    return "1" if _plfs_year_kind(year) == "agriculture" else "2"
+
+
+def _plfs_get_by_year_type(api_dataset: str, filters: Dict[str, str], runs: list) -> Dict[str, Any]:
+    """Annual PLFS: call the API once per (year_type_code, years) and merge the rows.
+
+    The API defaults year_type_code to 2 (Calendar Year) when it is missing, so a request that
+    spans both year types (year='all', or '2023-24,PLFS 2024') needs one call per year type.
+    """
+    rows, total, pages, last = [], 0, 1, None
+    for year_type, years in runs:
+        f = dict(filters, year_type_code=year_type)
+        if years:
+            f["year"] = years
+        res = mospi.get_data(api_dataset, f)
+        last = res
+        if not isinstance(res, dict):
+            continue
+        if "error" in res and "msg" not in res:
+            return res
+        if isinstance(res.get("data"), list) and res["data"]:
+            rows.extend(res["data"])
+            meta = res.get("meta_data") or {}
+            total += int(meta.get("totalRecords") or len(res["data"]))
+            pages = max(pages, int(meta.get("totalPages") or 1))
+    if not rows:
+        return last if isinstance(last, dict) else {"data": [], "msg": "No Data Found", "statusCode": True}
+    return {"data": rows,
+            "meta_data": {"page": int(filters.get("page", 1) or 1), "totalRecords": total,
+                          "totalPages": pages, "recordPerPage": len(rows)},
+            "msg": "Data fetched successfully", "statusCode": True}
 
 
 @mcp.tool(name="get_indicators", title="Browse Dataset Indicators", annotations={"readOnlyHint": True, "destructiveHint": False, "openWorldHint": True})
@@ -927,6 +1034,8 @@ def get_metadata(
                          "frequency_code=3 (Monthly, All India only): indicators 1-3 only; data_coverage lists the years and months that have data. "
                          "Year format: YYYY (e.g. 2025). "
                          "year_type_code: 1=Agriculture Year (YYYY-YY), 2=Calendar Year ('PLFS YYYY'); applies to annual data (NULL for quarterly rows). "
+                         "For annual data get_data sets year_type_code from the year format when it is omitted (YYYY-YY -> 1, YYYY or 'PLFS YYYY' -> 2); "
+                         "year='all' or a mix of both formats returns both year types. "
                          "state_code=99 for All India; omitting state_code returns all states. "
                          "indicator_code=4 annual calendar years also support industry_code (1-13, used with broad_status_employment_code) "
                          "and nic_division_code (1-758); both All India (state_code=99) only. "
@@ -957,7 +1066,8 @@ def get_metadata(
             result["api_params"] = get_swagger_param_definitions("NAS")
             result["parameter_notes"] = (
                 "base_year='2011-12' supports series Current and Back; base_year='2022-23' supports Current only. "
-                "indicator_code accepts comma-separated values in get_data (1-31, 33, 34; code 32 is not offered). "
+                "indicator_code accepts comma-separated values in get_data (1-31, 33, 34; code 32 is not offered); "
+                "the data API takes one code at a time, so get_data calls it once per code and merges the rows. "
                 "Codes 1-22 are national-level; 23-31, 33 and 34 are state-level, require state_code "
                 "and exist only in base_year='2011-12'. 33/34 are the state-level Taxes/Subsidies on Products (national: 3/4). "
                 "New filter: account_code (01-02) for applicable indicators. "
@@ -1032,8 +1142,17 @@ def get_metadata(
         elif dataset == "ENVSTATS":
             if indicator_code is None:
                 return {"error": "indicator_code is required for ENVSTATS"}
+            hidden = _envstats_hidden_error(indicator_code)
+            if hidden:
+                return hidden
             result = mospi.get_envstats_filters(indicator_code=indicator_code)
             result["api_params"] = get_swagger_param_definitions("ENVSTATS")
+            result["parameter_notes"] = (
+                "Filter values above are listed under names without _code (state, sub_indicator, wetland_area_type, ...). "
+                "In get_data pass their ids with the same names plus _code (state_code, sub_indicator_code, "
+                "wetland_area_type_code, ...), as listed in api_params. "
+                "The names without _code are also accepted and mapped."
+            )
             result["next_step"] = _next
             return _check_empty_metadata(result, dataset, indicator_code=indicator_code)
 
@@ -1605,22 +1724,58 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
         else:
             plfs_year_changes = _normalize_plfs_year(transformed_filters)
 
+    # PLFS annual (O-06): the API defaults year_type_code to 2 (Calendar Year) when it is missing, so
+    # Agriculture Years (YYYY-YY) gave "No Data Found" and year='all' left them out. Derive it from the
+    # year format: YYYY-YY -> 1, 'PLFS YYYY' -> 2. Both types asked -> one API call per type, merged.
+    plfs_year_type_derived = False
+    plfs_year_type_runs = None
+    if (dataset == "PLFS" and transformed_filters.get("frequency_code") == "1"
+            and not transformed_filters.get("year_type_code")):
+        plfs_year_type_derived = True
+        years = [y.strip() for y in transformed_filters.get("year", "").split(",") if y.strip()]
+        by_type: Dict[str, list] = {}
+        for y in years:
+            by_type.setdefault(_plfs_year_type(y), []).append(y)
+        if len(by_type) == 1:
+            transformed_filters["year_type_code"] = next(iter(by_type))
+        else:  # no year (year='all') or both year types
+            plfs_year_type_runs = ([("2", None), ("1", None)] if not years else
+                                   [(t, ",".join(ys)) for t, ys in sorted(by_type.items(), reverse=True)])
+
+    # ENVSTATS: accept the get_metadata names (state, sub_indicator, ...) as well as the API names
+    if dataset == "ENVSTATS":
+        hidden = _envstats_hidden_error(transformed_filters.get("indicator_code", ""))
+        if hidden:
+            return hidden
+        _envstats_rename_filters(transformed_filters)
+
     # Validate params against swagger spec
     state_note = resolve_all_india(dataset, transformed_filters)
     validation = validate_filters(dataset, transformed_filters)
     if not validation["valid"]:
         return {"error": "Invalid parameters", **validation}
 
+    # Comma-separated values the API cannot take (e.g. NAS indicator_code): one call per value, merged
+    split_param = SPLIT_MULTI_VALUE_PARAMS.get(dataset)
+    split_values = ([v.strip() for v in transformed_filters.get(split_param, "").split(",") if v.strip()]
+                    if split_param else [])
+
     if dataset == "NSS77":
         result = mospi.get_nss77_data(transformed_filters)
+    elif plfs_year_type_runs:
+        result = _plfs_get_by_year_type(api_dataset, transformed_filters, plfs_year_type_runs)
+    elif len(split_values) > 1:
+        result = _get_data_per_value(api_dataset, transformed_filters, split_param, split_values)
     else:
         result = mospi.get_data(api_dataset, transformed_filters)
 
-    # PLFS: the auto-selected latest year has no rows for this filter combination -> try the next candidate
+        # PLFS: the auto-selected latest year has no rows for this filter combination -> try the next candidate
         for fallback_year in plfs_year_candidates[1:]:
             if not (isinstance(result, dict) and result.get("msg") == "No Data Found"):
                 break
             transformed_filters["year"] = fallback_year
+            if plfs_year_type_derived:
+                transformed_filters["year_type_code"] = _plfs_year_type(fallback_year)
             result = mospi.get_data(api_dataset, transformed_filters)
 
     # Upstream error (500s, timeouts, etc.)
@@ -1808,8 +1963,8 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "ENVSTATS": {
                 "name": "Environment Statistics",
-                "description": "126 indicators covering: climate (temperature, rainfall, heat/cold waves, cyclones), water resources (wetlands, watersheds, rivers, groundwater, reservoirs, water quality), land (soil types, degradation, land use/cover), forests (area, cover, fire, carbon stock, tree cover), biodiversity (faunal diversity including global species counts by phylum-mammals, birds, reptiles, fish, etc., plant status), minerals, energy (coal/lignite reserves, power generation), agriculture (crops, fertilizers, pesticides, organic farming, livestock), pollution (air quality, noise, industrial clusters), waste (municipal, hazardous, biomedical, sewage, plastic waste), natural disasters (earthquakes, extreme events, deaths, government expenditure), water/sanitation access, transport, disease outbreaks, and environmental expenditure (government + corporate CSR).",
-                "use_for": "Climate, biodiversity, species counts, water resources, forests, land use, pollution, waste, natural disasters, environmental health, plastic waste, bio-medical waste"
+                "description": "Indicators shown on the MoSPI portal (get_indicators lists them) covering: climate (temperature, rainfall, heat/cold waves, cyclones), water resources (wetlands, rivers, groundwater, reservoirs, water quality), land (degradation, land use/cover), forests (area, cover, fire, carbon stock, tree cover), protected areas, minerals, energy (coal/lignite reserves, power generation), agriculture (crops, fertilizers, pesticides, organic farming, livestock), pollution (air quality, polluting industries), waste (municipal, hazardous, biomedical, sewage, plastic waste), natural disasters (heat/cold waves, cyclones, extreme events, deaths, government expenditure), water/sanitation access, transport, disease outbreaks, and environmental expenditure (government + corporate CSR).",
+                "use_for": "Climate, protected areas, water resources, forests, land use, pollution, waste, natural disasters, environmental health, plastic waste, bio-medical waste"
             },
             "RBI": {
                 "name": "RBI Statistics",
