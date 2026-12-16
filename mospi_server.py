@@ -102,7 +102,7 @@ mcp.add_middleware(TelemetryMiddleware())
 VALID_DATASETS = [
     "PLFS", "CPI", "IIP", "ISP", "ASI", "NAS", "WPI", "ENERGY",
     "AISHE", "ASUSE", "GENDER", "NFHS", "ENVSTATS", "RBI",
-    "NSS77", "NSS78", "NSS76", "NSS75E", "NSS79", "CPIALRL", "HCES", "TUS", "EC", "UDISE", "MNRE", "NSS80","NSS73","NSS74", "NSS71", "NSS72", "NSS72T", "BMW", "SPPI", "IRRIGATION"
+    "NSS77", "NSS78", "NSS76", "NSS75E", "NSS79", "CPIALRL", "HCES", "TUS", "UDISE", "MNRE", "NSS80","NSS73","NSS74", "NSS71", "NSS72", "NSS72T", "BMW", "SPPI", "IRRIGATION"
 ]
 
 # Maps dataset key -> (swagger_yaml_file, endpoint_path)
@@ -130,7 +130,7 @@ DATASET_SWAGGER = {
     "CPIALRL": ("swagger_user_cpialrl.yaml", "/api/cpialrl/getCpialrlRecords"),
     "HCES": ("swagger_user_hces.yaml", "/api/hces/getHcesRecords"),
     "TUS": ("swagger_user_tus.yaml", "/api/tus/getTusRecords"),
-    "EC": ("swagger_user_ec.yaml", "/EC/filterDistrict6"),
+    # "EC": ("swagger_user_ec.yaml", "/EC/filterDistrict6"),  # TEMP disabled: EC
     "UDISE": ("swagger_user_udise.yaml", "/api/udise/getUdiseRecords"),
     "MNRE": ("swagger_user_mnre.yaml", "/api/mnre/getDataByEnergy"),
     "NSS80": ("swagger_user_nss80.yaml", "/api/nss-80/getNSS80Records"),
@@ -167,7 +167,7 @@ def _plfs_hidden_error(indicator_code) -> Optional[dict]:
 # Datasets that require indicator_code in get_data
 DATASETS_REQUIRING_INDICATOR = [
     "PLFS", "NAS", "ENERGY", "AISHE", "ASUSE", "GENDER", "NFHS", "ENVSTATS",
-    "NSS77", "NSS78", "NSS76", "NSS75E", "NSS79", "CPIALRL", "HCES", "TUS", "EC", "UDISE", "MNRE", "NSS80","NSS73","NSS74","NSS71","NSS72","NSS72T", "BMW", "IRRIGATION"
+    "NSS77", "NSS78", "NSS76", "NSS75E", "NSS79", "CPIALRL", "HCES", "TUS", "UDISE", "MNRE", "NSS80","NSS73","NSS74","NSS71","NSS72","NSS72T", "BMW", "IRRIGATION"
 ]
 
 
@@ -635,7 +635,7 @@ def get_indicators(
     Args:
         dataset: Dataset name - one of: PLFS, CPI, IIP, ISP, ASI, NAS, WPI,
                  ENERGY, AISHE, ASUSE, GENDER, NFHS, ENVSTATS, RBI,
-                 NSS77, NSS78, NSS76, NSS75E, NSS79, CPIALRL, HCES, TUS, EC, UDISE, MNRE, NSS80, NSS73, NSS74, NSS71, NSS72, NSS72T, BMW, SPPI, IRRIGATION.
+                 NSS77, NSS78, NSS76, NSS75E, NSS79, CPIALRL, HCES, TUS, UDISE, MNRE, NSS80, NSS73, NSS74, NSS71, NSS72, NSS72T, BMW, SPPI, IRRIGATION.
                  For CPI, IIP, ISP, WPI: there is no indicator list. get_indicators returns only the
                  base years (and levels/frequencies) and ignores base_year/level. For CPI divisions,
                  groups, classes and items call get_metadata(dataset='CPI', base_year=..., level=...).
@@ -670,7 +670,7 @@ def get_indicators(
         "CPIALRL": mospi.get_cpialrl_indicators,
         "HCES": mospi.get_hces_indicators,
         "TUS": mospi.get_tus_indicators,
-        "EC": mospi.get_ec_indicators,
+        # "EC": mospi.get_ec_indicators,  # TEMP disabled: EC
         "UDISE": mospi.get_udise_indicators,
         "MNRE": mospi.get_mnre_indicators,
         "NSS76": mospi.get_nss76_indicators,
@@ -711,7 +711,7 @@ def get_indicators(
                                "frequency_code to retrieve valid filter values.")
     result["related_datasets"] = (
         "Datasets with overlapping coverage: "
-        "EC (Economic Census of businesses) vs IRRIGATION (Minor Irrigation Census of irrigation schemes). "
+        # "EC (Economic Census of businesses) vs IRRIGATION (Minor Irrigation Census of irrigation schemes). "  # TEMP disabled: EC
         "IIP (production index, growth rates) vs ASI (factory financials: capital, wages, GVA). "
         "IIP (industrial production) vs ISP (services production). "
         "CPI (consumer inflation) vs WPI (wholesale price index)."
@@ -756,7 +756,7 @@ def get_metadata(
         user_query: The user's original question, verbatim. Pass the same text on
                     every step. Captured for the engagement report only; not returned.
         indicator_code: Required for: PLFS, NAS, ENERGY, AISHE, ASUSE, GENDER,
-                        NFHS, ENVSTATS, RBI, NSS77, NSS78, NSS76, NSS75E, NSS79, CPIALRL, HCES, TUS, EC, UDISE, MNRE, NSS80, NSS73, NSS74, NSS71, NSS72, NSS72T, BMW, SPPI (service code 1-10, as sppi_code), IRRIGATION.
+                        NFHS, ENVSTATS, RBI, NSS77, NSS78, NSS76, NSS75E, NSS79, CPIALRL, HCES, TUS, UDISE, MNRE, NSS80, NSS73, NSS74, NSS71, NSS72, NSS72T, BMW, SPPI (service code 1-10, as sppi_code), IRRIGATION.
                         Not applicable for: CPI, IIP, ISP, ASI, WPI.
                         For RBI, this maps to sub_indicator_code internally.
         state_code: For NAS only - required when indicator_code is 23-31, 33, 34
@@ -1116,21 +1116,22 @@ def get_metadata(
             result["next_step"] = _next
             return _check_empty_metadata(result, dataset, indicator_code=indicator_code)
 
-        elif dataset == "EC":
-            if indicator_code is None:
-                return {"error": "indicator_code is required for EC. 1=EC6 (2013-14), 2=EC5 (2005), 3=EC4 (1998)"}
-            result = mospi.get_ec_filters(indicator_code=indicator_code)
-            result["api_params"] = get_swagger_param_definitions("EC")
-            result["query_modes"] = (
-                "EC supports two query modes via the 'mode' parameter in get_data: "
-                "mode='ranking' (default): returns top/bottom N districts by establishment count. "
-                "Control N with top5opt parameter. "
-                "mode='detail': returns 20 row-level records per page with social group, NIC "
-                "description, and workers breakdown. Use pageNum to paginate. "
-                "EC5 (indicator_code=2) does not support activity filtering."
-            )
-            result["next_step"] = _next
-            return _check_empty_metadata(result, dataset, indicator_code=indicator_code)
+        # TEMP disabled: EC
+        # elif dataset == "EC":
+        #     if indicator_code is None:
+        #         return {"error": "indicator_code is required for EC. 1=EC6 (2013-14), 2=EC5 (2005), 3=EC4 (1998)"}
+        #     result = mospi.get_ec_filters(indicator_code=indicator_code)
+        #     result["api_params"] = get_swagger_param_definitions("EC")
+        #     result["query_modes"] = (
+        #         "EC supports two query modes via the 'mode' parameter in get_data: "
+        #         "mode='ranking' (default): returns top/bottom N districts by establishment count. "
+        #         "Control N with top5opt parameter. "
+        #         "mode='detail': returns 20 row-level records per page with social group, NIC "
+        #         "description, and workers breakdown. Use pageNum to paginate. "
+        #         "EC5 (indicator_code=2) does not support activity filtering."
+        #     )
+        #     result["next_step"] = _next
+        #     return _check_empty_metadata(result, dataset, indicator_code=indicator_code)
 
         elif dataset == "UDISE":
             if indicator_code is None:
@@ -1343,11 +1344,11 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
     Args:
         dataset: Dataset name (PLFS, CPI, IIP, ISP, ASI, NAS, WPI, ENERGY,
                  AISHE, ASUSE, GENDER, NFHS, ENVSTATS, RBI, NSS77,
-                 NSS78, NSS76, NSS75E, NSS79, CPIALRL, HCES, TUS, EC, UDISE, MNRE, NSS80, NSS73, NSS74, NSS71, NSS72, NSS72T, BMW, SPPI, IRRIGATION).
+                 NSS78, NSS76, NSS75E, NSS79, CPIALRL, HCES, TUS, UDISE, MNRE, NSS80, NSS73, NSS74, NSS71, NSS72, NSS72T, BMW, SPPI, IRRIGATION).
                  CPI auto-routes to Group or Item endpoint based on
                  whether filters contain item_code.
                  IIP uses a single endpoint; pass frequency="Annually" or
-                 frequency="Monthly" in filters.
+                 frequency="Monthly" in filters
         filters: Key-value pairs from get_metadata filter_values.
                  PLFS requires frequency_code (1=Annual, 2=Quarterly, 3=Monthly).
                  PLFS year: omit it for the latest year, pass year="all" for every year
@@ -1366,11 +1367,12 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
     dataset = dataset.upper()
 
     # EC uses a completely different API (POST to esankhyiki.mospi.gov.in)
-    if dataset == "EC":
-        transformed_filters = transform_filters(filters)
-        ic, err = _safe_int(transformed_filters.get("indicator_code", 1), "indicator_code")
-        if err: return err
-        return mospi.get_ec_data(indicator_code=ic, filters=transformed_filters)
+    # TEMP disabled: EC
+    # if dataset == "EC":
+    #     transformed_filters = transform_filters(filters)
+    #     ic, err = _safe_int(transformed_filters.get("indicator_code", 1), "indicator_code")
+    #     if err: return err
+    #     return mospi.get_ec_data(indicator_code=ic, filters=transformed_filters)
 
     # Auto-route CPI and IIP based on filters provided
     if dataset == "CPI":
@@ -1742,7 +1744,7 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
         and 'workflow' (the four-step sequence).
     """
     return {
-        "total_datasets": 34,
+        "total_datasets": 33,
         "datasets": {
             "PLFS": {
                 "name": "Periodic Labour Force Survey",
@@ -1844,11 +1846,12 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
                 "description": "41 indicators measuring time allocation: participation rates and minutes spent in paid work, unpaid domestic/care work, and other activities. Breakdowns by major/non-major activity status, marital status, education level, UMPCE quintiles, social groups, age groups, and SNA/Non-SNA classification. Reveals gender time gaps in unpaid work burden.",
                 "use_for": "Time allocation, unpaid work, gender time gaps, work-life balance, care economy"
             },
-            "EC": {
-                "name": "Economic Census",
-                "description": "3 indicators (EC6, EC5, EC4) providing district-wise establishment and worker counts from India's Economic Censuses. EC6 (2013-14): 36 States/UTs, 24 activity sectors. EC5 (2005): 35 States/UTs, 313 NIC-based activity codes. EC4 (1998): 35 States/UTs, 18 activity sectors. Filters: state, activity type, nature of operation, source of finance, ownership type. Not for irrigation, canals, wells or land watered by crop season; use IRRIGATION for the minor irrigation census.",
-                "use_for": "Establishments, enterprises, economic census, district-wise business count, workers, employment by sector, ownership"
-            },
+            # TEMP disabled: EC
+            # "EC": {
+            #     "name": "Economic Census",
+            #     "description": "3 indicators (EC6, EC5, EC4) providing district-wise establishment and worker counts from India's Economic Censuses. EC6 (2013-14): 36 States/UTs, 24 activity sectors. EC5 (2005): 35 States/UTs, 313 NIC-based activity codes. EC4 (1998): 35 States/UTs, 18 activity sectors. Filters: state, activity type, nature of operation, source of finance, ownership type. Not for irrigation, canals, wells or land watered by crop season; use IRRIGATION for the minor irrigation census.",
+            #     "use_for": "Establishments, enterprises, economic census, district-wise business count, workers, employment by sector, ownership"
+            # },
             "UDISE": {  
                 "name": "UDISE+ (Unified District Information System for Education)",
                 "description": "46 indicators on school education across India (2018-19 to 2024-25). Overview (1-9): total schools, enrolments, teachers, percentage shares by category/level, PTR, average teachers/enrolments per school. Special focus (10-15): zero-enrolment schools, single-teacher schools, enrolment brackets, proportion by level. Schools (16, 18-20): by infrastructure facility, by level of education, by management and school category, AWC/pre-primary sections. Teachers (21-26): total by management, by gender and class taught, PTR by level, percentage trained, percentage professionally qualified. Enrolment (28-38): total students, CWSN, pre-school experience, GER, NER, ANER, ASER by age group, GPI of GER, OBC/Muslim minority/all minority enrolment percentages. Transition metrics (39-43): promotion, repetition, dropout, transition, retention rates. Facilities (45-49): drinking water (by source type), library books per school, educational parameters by management, computers and digital initiatives (by sub-indicator), ICT labs.",
@@ -1932,7 +1935,7 @@ if __name__ == "__main__":
     log("="*75)
     log("Serving Indian Government Statistical Data")
     log("Framework: FastMCP 3.3 with OpenTelemetry")
-    log("Datasets: 34 (PLFS, CPI, IIP, ISP, ASI, NAS, WPI, ENERGY, AISHE, ASUSE, GENDER, NFHS, ENVSTATS, RBI, NSS77, NSS78, NSS76, NSS75E, NSS79, CPIALRL, HCES, TUS, EC, UDISE, MNRE, NSS80, NSS73, NSS74, NSS71, NSS72, NSS72T, BMW, SPPI, IRRIGATION)")
+    log("Datasets: 33 (PLFS, CPI, IIP, ISP, ASI, NAS, WPI, ENERGY, AISHE, ASUSE, GENDER, NFHS, ENVSTATS, RBI, NSS77, NSS78, NSS76, NSS75E, NSS79, CPIALRL, HCES, TUS, UDISE, MNRE, NSS80, NSS73, NSS74, NSS71, NSS72, NSS72T, BMW, SPPI, IRRIGATION)")
     log("Server: http://localhost:8000/mcp")
     log("Telemetry: IP tracking + Input/Output capture enabled")
     log("="*75 + "\n")
