@@ -112,7 +112,7 @@ DATASETS = [
         {"types_of_flow_of_energy_code": 2},
         {
             "types_of_flow_of_energy_code": "2",
-            "financial_year": "2024-25",
+            "financial_year": "2024-25(P)",
             "limit": "1",
         },
         id="ENERGY",

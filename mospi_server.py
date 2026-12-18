@@ -409,13 +409,20 @@ def _energy_normalize_filters(filters: Dict[str, str]) -> None:
                 filters["types_of_flow_of_energy_code"] = "2"
             elif legacy_s in ("2", "consumption"):
                 filters["types_of_flow_of_energy_code"] = "3"
-    if "financial_year" not in filters:
-        if filters.get("financial_year_code"):
-            filters["financial_year"] = filters.pop("financial_year_code")
-        elif filters.get("year"):
-            filters["financial_year"] = filters.pop("year")
-    else:
-        filters.pop("financial_year_code", None)
+    # Upstream getEnergyRecords applies server-side year filtering on financial_year_code only.
+    fy_code = filters.pop("financial_year_code", None)
+    fy = filters.pop("financial_year", None)
+    year_alias = filters.pop("year", None)
+    values = [
+        str(v).strip()
+        for v in (fy_code, fy, year_alias)
+        if v is not None and str(v).strip()
+    ]
+    if len(set(values)) > 1:
+        filters["_energy_conflicting_year_filters"] = values
+        return
+    if values:
+        filters["financial_year_code"] = values[0]
     if "commodity_code" not in filters and filters.get("energy_commodities_code"):
         filters["commodity_code"] = filters.pop("energy_commodities_code")
     if filters.get("energy_sub_commodities_code") and "commodity_code" not in filters:
@@ -1142,8 +1149,8 @@ def get_metadata(
                 "Module 1 (Indicators): indicator_code + optional category_code, state_code. "
                 "Module 2 (Supply): types_of_flow_code + commodity_code. "
                 "Module 3 (Consumption): major_consuming_sector_code + sub_sector_code. "
-                "financial_year (YYYY-YY, e.g. 2024-25 or 2024-25(P)) is sent to the API; portal name "
-                "financial_year_code and alias year are mapped to financial_year in get_data. "
+                "financial_year or year (YYYY-YY, e.g. 2024-25(P)) are mapped to financial_year_code for the API. "
+                "Provisional years use the (P) suffix as in get_metadata financial_year list. "
                 "Each row has unit (KToE, PetaJoule, %, etc.) — not separate indicators."
             )
             result["next_step"] = _next
@@ -1800,6 +1807,11 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
 
     if dataset == "ENERGY":
         _energy_normalize_filters(transformed_filters)
+        if transformed_filters.pop("_energy_conflicting_year_filters", None):
+            return {
+                "error": "Conflicting ENERGY year filters.",
+                "suggestion": "Use one of financial_year, financial_year_code, or year with the same value (e.g. 2023-24 or 2024-25(P)).",
+            }
         if not transformed_filters.get("types_of_flow_of_energy_code"):
             return {
                 "error": "types_of_flow_of_energy_code is required for ENERGY.",

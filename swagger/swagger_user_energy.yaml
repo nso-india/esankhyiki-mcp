@@ -5,8 +5,8 @@ info:
     Energy Statistics (ESI) — three modules via types_of_flow_of_energy_code:
     1 = Energy Indicators (indicator_code 1-12), 2 = Energy Supply (types_of_flow_code + commodity_code),
     3 = Energy Consumption (major_consuming_sector_code + sub_sector_code).
-    Year filter: send financial_year (YYYY-YY, e.g. 2024-25 or 2024-25(P)) to the API.
-    e-Sankhyiki portal OpenAPI names this financial_year_code; get_data maps financial_year_code and year to financial_year.
+    Year filter: callers may use financial_year or year (YYYY-YY); get_data maps them to financial_year_code for the upstream API.
+    Provisional FY uses the (P) suffix (e.g. 2024-25(P)). Server-side filtering requires financial_year_code on getEnergyRecords.
     Rows include a unit field (KToE, PetaJoule, %, etc.) — units are not separate indicators.
   version: 1.1.0
 servers:
@@ -30,21 +30,22 @@ paths:
         schema:
           type: string
           default: "2"
-      - name: financial_year
-        in: query
-        description: Canonical year filter sent to the API (YYYY-YY, optional (P) suffix). Comma-separated.
-        schema:
-          type: string
       - name: financial_year_code
         in: query
         description: |
-          Name used on the e-Sankhyiki ESI Swagger UI (portal OpenAPI 1.0.0). Same values as financial_year (YYYY-YY).
-          MCP maps this to financial_year before calling getEnergyRecords; do not send both with different values.
+          Year filter sent to getEnergyRecords (YYYY-YY, optional (P) suffix). Comma-separated.
+          Same name as the e-Sankhyiki ESI Swagger UI.
+        schema:
+          type: string
+      - name: financial_year
+        in: query
+        description: |
+          User-facing alias for financial_year_code. Mapped to financial_year_code before the API call.
         schema:
           type: string
       - name: year
         in: query
-        description: Alias for financial_year (same YYYY-YY values). Mapped to financial_year in get_data.
+        description: Alias for financial_year_code. Mapped in get_data before calling the API.
         schema:
           type: string
       - name: indicator_code
