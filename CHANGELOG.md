@@ -6,8 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
+### Fixed
+- ENERGY (P4): `financial_year` / `year` are now sent upstream as `financial_year_code` so getEnergyRecords applies server-side year filtering (previously all years were returned with the latest FY first).
+
 ### Changed
-- ENERGY aligned with the 2026 ESI API and database (`energy_db_backup_2026-12-18`): `types_of_flow_of_energy_code` (1=Indicators, 2=Supply, 3=Consumption) replaces `use_of_energy_balance_code` and KToE/PetaJoules indicator codes. `swagger_user_energy.yaml` (v1.0.11 -> v1.1.0), `definitions/energy_definitions.json`, new `definitions/energy_dimensions.json`, `get_energy_indicators` / `get_energy_filters` in `client.py`, ENERGY branches in `mospi_server.py`, and ENERGY health-check params in `tests/test_mcp_server.py`. Legacy filter names are mapped in `get_data` where possible (`year` / e-Sankhyiki `financial_year_code` -> `financial_year`, old commodity/sector codes).
+- ENERGY aligned with the 2026 ESI API and database (`energy_db_backup_2026-12-18`): `types_of_flow_of_energy_code` (1=Indicators, 2=Supply, 3=Consumption) replaces `use_of_energy_balance_code` and KToE/PetaJoules indicator codes. `swagger_user_energy.yaml` (v1.0.11 -> v1.1.0), `definitions/energy_definitions.json`, new `definitions/energy_dimensions.json`, `get_energy_indicators` / `get_energy_filters` in `client.py`, ENERGY branches in `mospi_server.py`, and ENERGY health-check params in `tests/test_mcp_server.py`. Legacy filter names are mapped in `get_data` where possible (old commodity/sector codes; year aliases map to `financial_year_code` for the API).
 
 ### Fixed
 - NSS73 (O-19): the indicator 6 (GVA per Enterprise) definition called GVA "net wealth". It now follows the NSS 73rd round report: GVA = total receipts minus operating and distributive expenses; it is gross (depreciation not deducted) and a yearly flow, not wealth. Only `definitions/nss73_definitions.json` changed.
