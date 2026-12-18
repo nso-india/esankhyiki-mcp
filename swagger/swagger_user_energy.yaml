@@ -1,60 +1,95 @@
 openapi: 3.0.1
 info:
   title: Energy Statistics
-  version: 1.0.11
+  description: |
+    Energy Statistics (ESI) — three modules via types_of_flow_of_energy_code:
+    1 = Energy Indicators (indicator_code 1-12), 2 = Energy Supply (types_of_flow_code + commodity_code),
+    3 = Energy Consumption (major_consuming_sector_code + sub_sector_code).
+    Year filter: send financial_year (YYYY-YY, e.g. 2024-25 or 2024-25(P)) to the API.
+    e-Sankhyiki portal OpenAPI names this financial_year_code; get_data maps financial_year_code and year to financial_year.
+    Rows include a unit field (KToE, PetaJoule, %, etc.) — units are not separate indicators.
+  version: 1.1.0
 servers:
 - url: https://api.mospi.gov.in/
 tags:
 - name: Energy Statistics.
-  description: Year-Wise Energy Statistics.
+  description: Year-wise Energy Statistics (Supply, Consumption, Indicators).
 paths:
   /api/energy/getEnergyRecords:
     get:
       tags:
       - Energy Statistics.
-      operationId: ENERGYIndicatorValues.
+      operationId: ENERGYIndicatorValues
       parameters:
-      - name: indicator_code
+      - name: types_of_flow_of_energy_code
         required: true
         in: query
-        description: Indicator code (1=KToE, 2=PetaJoules) or indicator description string
+        description: |
+          Module selector (required). 1=Energy Indicators, 2=Energy Supply, 3=Energy Consumption.
+          Replaces the deprecated use_of_energy_balance_code (Supply/Consumption only covered modules 2 and 3).
         schema:
-          default: "Energy Balance ( in KToE )"
-          enum:
-          - "Energy Balance ( in KToE )"
-          - "Energy Balance ( in PetaJoules )"
-      - name: use_of_energy_balance_code
-        required: true
+          type: string
+          default: "2"
+      - name: financial_year
         in: query
-        description: Supply or Consumption (filter API uses 1=Supply, 2=Consumption)
+        description: Canonical year filter sent to the API (YYYY-YY, optional (P) suffix). Comma-separated.
         schema:
-          default: "Supply"
-          enum:
-          - "Supply"
-          - "Consumption"
+          type: string
+      - name: financial_year_code
+        in: query
+        description: |
+          Name used on the e-Sankhyiki ESI Swagger UI (portal OpenAPI 1.0.0). Same values as financial_year (YYYY-YY).
+          MCP maps this to financial_year before calling getEnergyRecords; do not send both with different values.
+        schema:
+          type: string
       - name: year
         in: query
-        description: Enter the Year (format YYYY-YY/YYYY. Comma separated for multiple values)
+        description: Alias for financial_year (same YYYY-YY values). Mapped to financial_year in get_data.
         schema:
           type: string
-      - name: energy_commodities_code
+      - name: indicator_code
         in: query
-        description: Enter the Energy Commodities code (from 1 to 10. Comma separated for multiple values)
+        description: Required for module 1 (Energy Indicators). Codes 1-12 on the portal (inactive codes omitted from metadata).
         schema:
           type: string
-      - name: energy_sub_commodities_code
+      - name: category_code
         in: query
-        description: Enter the Energy Sub_commodities code (from 1 to 12. Comma separated for multiple values)
+        description: For module 1 only — fuel/category breakdown where applicable. Comma-separated.
         schema:
           type: string
-      - name: end_use_sector_code
+      - name: types_of_flow_code
         in: query
-        description: Enter the End Use Sector code (from 1 to 10. Comma separated for multiple values)
+        description: For module 2 (Energy Supply) — Production, Import, Export, Stock changes, Total primary supply, etc.
         schema:
           type: string
-      - name: end_use_sub_sector_code
+      - name: commodity_code
         in: query
-        description: Enter the End Use Sub_sector code (from 1 to 22. Comma separated for multiple values)
+        description: For module 2 — commodity codes 1-21 (Coal, Crude Oil, Electricity, Total, …). Comma-separated.
+        schema:
+          type: string
+      - name: major_consuming_sector_code
+        in: query
+        description: For module 3 (Energy Consumption) — e.g. 1=Industry, 3=Other.
+        schema:
+          type: string
+      - name: sub_sector_code
+        in: query
+        description: For module 3 — industry/transport/other sub-sectors (see get_metadata). Comma-separated.
+        schema:
+          type: string
+      - name: state_code
+        in: query
+        description: State/UT code where the indicator query is state-wise. Comma-separated.
+        schema:
+          type: string
+      - name: state_ut_code
+        in: query
+        description: Alternate state/UT code parameter (portal compatibility). Comma-separated.
+        schema:
+          type: string
+      - name: unit
+        in: query
+        description: Optional unit filter (KToE, PetaJoule, %, etc.). May not restrict mixed-unit pages.
         schema:
           type: string
       - name: limit
@@ -64,13 +99,13 @@ paths:
           type: integer
       - name: page
         in: query
-        description: Enter the page no. (from 1 to n.)
+        description: Page number (from 1)
         schema:
           type: string
       - name: Format
         required: true
         in: query
-        description: Select the Output format
+        description: Output format
         schema:
           type: string
           default: JSON
@@ -79,43 +114,9 @@ paths:
           - CSV
       responses:
         "200":
-          description: A JSON array of user information
+          description: JSON array of energy records
         "400":
           description: Bad Request
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  statusCode:
-                    type: boolean
-                    example: false
-                  message:
-                    type: string
-                    example: Invalid request body
-            text/csv:
-              schema:
-                type: object
-                properties:
-                  statusCode:
-                    type: boolean
-                    example: false
-                  message:
-                    type: string
-                    example: Invalid request body
-        "409":
-          description: Not Found
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  statusCode:
-                    type: boolean
-                    example: false
-                  message:
-                    type: string
-                    example: Requested item wasn't found!
       security:
       - bearerAuth: []
 components:

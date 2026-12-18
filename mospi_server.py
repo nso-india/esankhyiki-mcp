@@ -166,7 +166,7 @@ def _plfs_hidden_error(indicator_code) -> Optional[dict]:
 
 # Datasets that require indicator_code in get_data
 DATASETS_REQUIRING_INDICATOR = [
-    "PLFS", "NAS", "ENERGY", "AISHE", "ASUSE", "GENDER", "NFHS", "ENVSTATS",
+    "PLFS", "NAS", "AISHE", "ASUSE", "GENDER", "NFHS", "ENVSTATS",
     "NSS77", "NSS78", "NSS76", "NSS75E", "NSS79", "CPIALRL", "HCES", "TUS", "UDISE", "MNRE", "NSS80","NSS73","NSS74","NSS71","NSS72","NSS72T", "BMW", "IRRIGATION"
 ]
 
@@ -397,6 +397,33 @@ def _envstats_rename_filters(filters: Dict[str, str]) -> Dict[str, str]:
             filters[new] = filters.pop(key)
             renamed[key] = new
     return renamed
+
+
+def _energy_normalize_filters(filters: Dict[str, str]) -> None:
+    """Map legacy Energy query params to the current getEnergyRecords schema (in place)."""
+    if "types_of_flow_of_energy_code" not in filters:
+        legacy = filters.pop("use_of_energy_balance_code", None)
+        if legacy is not None:
+            legacy_s = str(legacy).strip().lower()
+            if legacy_s in ("1", "supply"):
+                filters["types_of_flow_of_energy_code"] = "2"
+            elif legacy_s in ("2", "consumption"):
+                filters["types_of_flow_of_energy_code"] = "3"
+    if "financial_year" not in filters:
+        if filters.get("financial_year_code"):
+            filters["financial_year"] = filters.pop("financial_year_code")
+        elif filters.get("year"):
+            filters["financial_year"] = filters.pop("year")
+    else:
+        filters.pop("financial_year_code", None)
+    if "commodity_code" not in filters and filters.get("energy_commodities_code"):
+        filters["commodity_code"] = filters.pop("energy_commodities_code")
+    if filters.get("energy_sub_commodities_code") and "commodity_code" not in filters:
+        filters["commodity_code"] = filters.pop("energy_sub_commodities_code")
+    if "major_consuming_sector_code" not in filters and filters.get("end_use_sector_code"):
+        filters["major_consuming_sector_code"] = filters.pop("end_use_sector_code")
+    if "sub_sector_code" not in filters and filters.get("end_use_sub_sector_code"):
+        filters["sub_sector_code"] = filters.pop("end_use_sub_sector_code")
 
 
 def _envstats_hidden_error(indicator_code) -> Optional[dict]:
@@ -838,6 +865,7 @@ def get_metadata(
     frequency_code: Optional[int] = None,
     series: Optional[str] = None,
     use_of_energy_balance_code: Optional[int] = None,
+    types_of_flow_of_energy_code: Optional[int] = None,
     sub_indicator_code: Optional[int] = None,
     survey_code: Optional[int] = None,
     module: Optional[str] = None,
@@ -862,8 +890,11 @@ def get_metadata(
         dataset: Dataset name (same values as get_indicators).
         user_query: The user's original question, verbatim. Pass the same text on
                     every step. Captured for the engagement report only; not returned.
-        indicator_code: Required for: PLFS, NAS, ENERGY, AISHE, ASUSE, GENDER,
-                        NFHS, ENVSTATS, RBI, NSS77, NSS78, NSS76, NSS75E, NSS79, CPIALRL, HCES, TUS, UDISE, MNRE, NSS80, NSS73, NSS74, NSS71, NSS72, NSS72T, BMW, SPPI (service code 1-10, as sppi_code), IRRIGATION.
+        indicator_code: Required for: PLFS, NAS, AISHE, ASUSE, GENDER, NFHS, ENVSTATS,
+                        RBI, NSS77, NSS78, NSS76, NSS75E, NSS79, CPIALRL, HCES, TUS, UDISE,
+                        MNRE, NSS80, NSS73, NSS74, NSS71, NSS72, NSS72T, BMW, SPPI
+                        (service code 1-10, as sppi_code), IRRIGATION. For ENERGY, required only
+                        when types_of_flow_of_energy_code=1 (Energy Indicators).
                         Not applicable for: CPI, IIP, ISP, ASI, WPI.
                         For RBI, this maps to sub_indicator_code internally.
         state_code: For NAS only - required when indicator_code is 23-31, 33, 34
@@ -884,7 +915,10 @@ def get_metadata(
         frequency: Required for IIP ("Annually"/"Monthly").
         classification_year: Required for ASI ("2008"/"2004"/"1998"/"1987").
         series: For CPI and NAS only ("Current"/"Back").
-        use_of_energy_balance_code: For ENERGY only (1=Supply, 2=Consumption).
+        use_of_energy_balance_code: Deprecated ENERGY alias (1=Supply -> types_of_flow_of_energy_code 2,
+                        2=Consumption -> 3). Prefer types_of_flow_of_energy_code.
+        types_of_flow_of_energy_code: Required for ENERGY — 1=Energy Indicators, 2=Energy Supply,
+                        3=Energy Consumption.
         survey_code: For NSS76 (1=Disability, 2=Housing & drinking water), NSS75E
                      (2=Education, indicators 43-55), NSS80 (1=Telecom (CMST), 2=Education (CMSE)),
                      and NSS77 AIDIS module (always 1).
@@ -905,6 +939,8 @@ def get_metadata(
     frequency_code, err = _safe_int(frequency_code, "frequency_code")
     if err: return err
     use_of_energy_balance_code, err = _safe_int(use_of_energy_balance_code, "use_of_energy_balance_code")
+    if err: return err
+    types_of_flow_of_energy_code, err = _safe_int(types_of_flow_of_energy_code, "types_of_flow_of_energy_code")
     if err: return err
     sub_indicator_code, err = _safe_int(sub_indicator_code, "sub_indicator_code")
     if err: return err
@@ -1082,20 +1118,40 @@ def get_metadata(
             return _check_empty_metadata(result, dataset, indicator_code=indicator_code, base_year=base_year, frequency_code=frequency_code, state_code=state_code)
 
         elif dataset == "ENERGY":
-            ind_code = indicator_code or 1
-            energy_code = use_of_energy_balance_code or 1
-            result = mospi.get_energy_filters(indicator_code=ind_code, use_of_energy_balance_code=energy_code)
+            tfoe = types_of_flow_of_energy_code
+            if tfoe is None and use_of_energy_balance_code is not None:
+                tfoe = 2 if use_of_energy_balance_code == 1 else 3
+            if tfoe is None:
+                return {
+                    "error": "types_of_flow_of_energy_code is required for ENERGY.",
+                    "suggestion": (
+                        "Pass types_of_flow_of_energy_code: 1=Energy Indicators, 2=Energy Supply, "
+                        "3=Energy Consumption. Call get_indicators(dataset='ENERGY') for the module list."
+                    ),
+                }
+            ind_code = indicator_code if tfoe == 1 else None
+            if tfoe == 1 and indicator_code is None:
+                ind_code = 1
+            result = mospi.get_energy_filters(
+                types_of_flow_of_energy_code=tfoe,
+                indicator_code=ind_code,
+            )
             result["api_params"] = get_swagger_param_definitions("ENERGY")
             result["parameter_notes"] = (
-                "indicator_code: 1=KToE, 2=PetaJoules (get_data also accepts description strings). "
-                "use_of_energy_balance_code: 1=Supply, 2=Consumption for filter metadata; "
-                "get_data also accepts 'Supply'/'Consumption'. "
-                "year format: YYYY-YY or YYYY (comma-separated). "
-                "Optional filters: energy_commodities_code (1-10), energy_sub_commodities_code (1-12), "
-                "end_use_sector_code (1-10), end_use_sub_sector_code (1-22)."
+                "types_of_flow_of_energy_code is required on get_metadata and get_data. "
+                "Module 1 (Indicators): indicator_code + optional category_code, state_code. "
+                "Module 2 (Supply): types_of_flow_code + commodity_code. "
+                "Module 3 (Consumption): major_consuming_sector_code + sub_sector_code. "
+                "financial_year (YYYY-YY, e.g. 2024-25 or 2024-25(P)) is sent to the API; portal name "
+                "financial_year_code and alias year are mapped to financial_year in get_data. "
+                "Each row has unit (KToE, PetaJoule, %, etc.) — not separate indicators."
             )
             result["next_step"] = _next
-            return _check_empty_metadata(result, dataset, indicator_code=indicator_code, use_of_energy_balance_code=use_of_energy_balance_code)
+            return _check_empty_metadata(
+                result, dataset,
+                types_of_flow_of_energy_code=tfoe,
+                indicator_code=indicator_code,
+            )
 
         elif dataset == "AISHE":
             if indicator_code is None:
@@ -1742,6 +1798,14 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
             plfs_year_type_runs = ([("2", None), ("1", None)] if not years else
                                    [(t, ",".join(ys)) for t, ys in sorted(by_type.items(), reverse=True)])
 
+    if dataset == "ENERGY":
+        _energy_normalize_filters(transformed_filters)
+        if not transformed_filters.get("types_of_flow_of_energy_code"):
+            return {
+                "error": "types_of_flow_of_energy_code is required for ENERGY.",
+                "suggestion": "Use 1=Energy Indicators, 2=Energy Supply, 3=Energy Consumption.",
+            }
+
     # ENVSTATS: accept the get_metadata names (state, sub_indicator, ...) as well as the API names
     if dataset == "ENVSTATS":
         hidden = _envstats_hidden_error(transformed_filters.get("indicator_code", ""))
@@ -1938,8 +2002,8 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "ENERGY": {
                 "name": "Energy Statistics",
-                "description": "2 indicators (KToE and PetaJoules) measuring energy balance across Supply and Consumption. Covers energy commodities (1-10), sub-commodities (1-12), end-use sectors (1-10), and sub-sectors (1-22). year accepts YYYY-YY or YYYY formats.",
-                "use_for": "Energy production, consumption patterns, fuel mix, sectoral energy use, climate analysis"
+                "description": "Three modules (types_of_flow_of_energy_code): 1=Energy Indicators (10 portal indicators such as energy use per capita, TPES/TFC fuel shares, import dependency), 2=Energy Supply (types_of_flow × commodities), 3=Energy Consumption (sector × sub-sector). financial_year YYYY-YY; units (KToE, PetaJoule, %) are on each row.",
+                "use_for": "Energy supply tables, final consumption by industry, energy indicators, fuel mix, import dependency, climate and intensity analysis"
             },
             "AISHE": {
                 "name": "All India Survey on Higher Education",

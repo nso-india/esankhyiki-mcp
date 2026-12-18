@@ -109,8 +109,12 @@ DATASETS = [
     ),
     pytest.param(
         "ENERGY",
-        {"indicator_code": 1, "use_of_energy_balance_code": 1},
-        {"indicator_code": "1", "use_of_energy_balance_code": "1", "limit": "1"},
+        {"types_of_flow_of_energy_code": 2},
+        {
+            "types_of_flow_of_energy_code": "2",
+            "financial_year": "2024-25",
+            "limit": "1",
+        },
         id="ENERGY",
     ),
     pytest.param(

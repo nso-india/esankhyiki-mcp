@@ -18,7 +18,7 @@ permissions:
   contents: read
   pull-requests: write
   issues: write
-  models: read
+  copilot-requests: write
 
 concurrency:
   group: ai-review-${{ github.event.pull_request.number }}
@@ -64,12 +64,22 @@ jobs:
             echo "CHGEOF"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install GitHub Copilot CLI
+        run: npm install -g @github/copilot
+
       - name: Run AI review
         id: ai
-        uses: actions/ai-inference@v2
+        continue-on-error: true
+        uses: actions/ai-inference@v3
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         with:
-          model: openai/gpt-4o
-          max-completion-tokens: 1500
+          model: ""
           system-prompt: |
             You are reviewing a PR on the MoSPI MCP server (FastMCP 3.0,
             single-file mospi_server.py, swagger-driven validation).
@@ -149,13 +159,27 @@ jobs:
             ```
 
       - name: Post or update review comment
+        if: always() && steps.context.outcome == 'success'
         uses: actions/github-script@v7
         env:
           REVIEW: ${{ steps.ai.outputs.response }}
+          AI_STEP_OUTCOME: ${{ steps.ai.outcome }}
         with:
           script: |
             const marker = '<!-- ai-pr-review -->';
-            const body = `${marker}\n## 🤖 AI PR Review\n\n${process.env.REVIEW}\n\n---\n_Auto-generated. Structural checks (dataset count, wiring) are handled deterministically by [\`tests/test_consistency.py\`](../blob/main/tests/test_consistency.py); this review focuses on code quality. Model: \`openai/gpt-4o\` via [GitHub Models](https://docs.github.com/en/github-models). Workflow: \`.github/workflows/ai-review.yml\`. Add the \`skip-review\` label to suppress._`;
+            let review = process.env.REVIEW || '';
+            if (process.env.AI_STEP_OUTCOME !== 'success' || !review.trim()) {
+              review = [
+                '_AI review did not complete._',
+                '',
+                'GitHub Models was retired; this workflow now uses [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli) via `actions/ai-inference@v3`.',
+                'If inference fails, an org owner may need to allow **Copilot CLI billed to the organization**.',
+                '',
+                'Structural checks (dataset count, wiring) still run in CI via [`tests/test_consistency.py`](../blob/main/tests/test_consistency.py).',
+                'Add the `skip-review` label to suppress this job.',
+              ].join('\n');
+            }
+            const body = `${marker}\n## 🤖 AI PR Review\n\n${review}\n\n---\n_Auto-generated. Workflow: \`.github/workflows/ai-review.yml\`._`;
 
             const { data: comments } = await github.rest.issues.listComments({
               owner: context.repo.owner,

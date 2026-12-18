@@ -65,7 +65,7 @@ This server provides AI-ready access to official Indian government statistics th
 | 4 | **ASI** | Annual Survey of Industries | Factory performance, industrial employment, wages, fixed capital, output, value added, productivity |
 | 5 | **NAS** | National Accounts Statistics | GDP, GVA, national income, sector-wise economic growth, savings, capital formation |
 | 6 | **WPI** | Wholesale Price Index | Wholesale inflation, producer prices, commodity price indices, inflation trends |
-| 7 | **ENERGY** | Energy Statistics | Energy production, consumption, installed capacity, fuel mix, energy intensity, renewable energy statistics |
+| 7 | **ENERGY** | Energy Statistics (ESI) | Energy supply tables, consumption by sector, and statistical energy indicators (TPES/TFC shares, import dependency, intensities). Uses `types_of_flow_of_energy_code` (Indicators / Supply / Consumption). See [Energy Statistics (ENERGY)](#energy-statistics-energy) below. |
 | 8 | **AISHE** | All India Survey on Higher Education | Universities, colleges, enrolment, teachers, Gross Enrolment Ratio (GER), Gender Parity Index (GPI), higher education infrastructure |
 | 9 | **ASUSE** | Annual Survey of Unincorporated Sector Enterprises | Unincorporated enterprises, MSMEs, employment, output, value added, informal sector statistics |
 | 10 | **GENDER** | Gender Statistics | Gender indicators, women empowerment, sex ratio, labour participation, education, health, crimes against women |
@@ -95,6 +95,45 @@ This server provides AI-ready access to official Indian government statistics th
 
 
 <!-- | NMKN | National Namkeen Consumption Index | Bhujia per capita, sev consumption patterns, mixture preference by state | -->
+
+---
+
+## Energy Statistics (ENERGY)
+
+The Energy Statistics India (ESI) dataset on [e-Sankhyiki](https://esankhyiki.mospi.gov.in/macroindicators?product=esi&tab=api) is served by a single data endpoint: `GET /api/energy/getEnergyRecords` on `https://api.mospi.gov.in/`. The MCP server follows the same four-tool workflow as other datasets.
+
+### Modules (`types_of_flow_of_energy_code`)
+
+| Code | Module | Typical filters |
+| ---: | ------ | ----------------- |
+| 1 | Energy Indicators | `indicator_code`, optional `category_code`, `state_code` |
+| 2 | Energy Supply | `types_of_flow_code`, `commodity_code` |
+| 3 | Energy Consumption | `major_consuming_sector_code`, `sub_sector_code` |
+
+`types_of_flow_of_energy_code` is **required** on `get_metadata` and `get_data`. Statistical indicators (e.g. energy use per capita, TPES fuel shares) are **not** the legacy KToE/PetaJoules indicator codes; units such as KToE and PetaJoule appear on each row in the API response.
+
+### Year filter
+
+The API filters on **`financial_year`** (e.g. `2024-25`, `2024-25(P)`). The e-Sankhyiki Swagger UI labels this parameter **`financial_year_code`**; the MCP maps `financial_year_code` and `year` to `financial_year` before calling the API.
+
+### Metadata source
+
+Legacy filter-list APIs (`getEnergyIndicatorList`, `getEnergyFilterByIndicatorId`) are no longer available. `get_indicators` and `get_metadata` load valid codes from `definitions/energy_dimensions.json`, generated from the ESI database snapshot. When the database changes, regenerate that file from a fresh SQL backup and update `definitions/energy_definitions.json` if indicators change.
+
+### Example workflow
+
+```text
+list_datasets()
+get_indicators(dataset='ENERGY')
+get_metadata(dataset='ENERGY', types_of_flow_of_energy_code=2)
+get_data(dataset='ENERGY', filters={
+  'types_of_flow_of_energy_code': '2',
+  'financial_year': '2024-25',
+  'limit': '10'
+})
+```
+
+Parameter definitions are in `swagger/swagger_user_energy.yaml` (v1.1.0).
 
 ---
 
