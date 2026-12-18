@@ -18,6 +18,14 @@ from urllib3.util.retry import Retry
 
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
+_PKG_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_ENERGY_DIMENSIONS_PATH = os.path.join(_PKG_ROOT, "definitions", "energy_dimensions.json")
+
+
+def _load_energy_dimensions() -> Dict[str, Any]:
+    with open(_ENERGY_DIMENSIONS_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
+
 
 class LegacyRenegotiationAdapter(HTTPAdapter):
     """HTTP adapter that enables OpenSSL legacy server connect for MoSPI."""
@@ -637,52 +645,93 @@ class MoSPI:
     # =========================================================================
 
     def get_energy_indicators(self) -> Dict[str, Any]:
-        """Fetch list of Energy indicators from MoSPI API."""
+        """List Energy modules and Energy Indicator codes (module 1).
+
+        Indicator/filter list APIs were removed from the MoSPI backend; values are
+        loaded from definitions/energy_dimensions.json (synced with the ESI database).
+        """
         try:
-            response = self.session.get(
-                f"{self.base_url}/api/energy/getEnergyIndicatorList",
-                timeout=30
-            )
-            response.raise_for_status()
-            result = response.json()
-            result["_note"] = (
-                "Two indicators: 1=Energy Balance (KToE), 2=Energy Balance (PetaJoules). "
-                "use_of_energy_balance_code: 1=Supply, 2=Consumption (get_data also accepts "
-                "'Supply'/'Consumption' strings). "
-                "get_data indicator_code accepts numeric codes or description strings. "
-                "year accepts YYYY-YY or YYYY formats (comma-separated). "
-                "Filter metadata API requires numeric indicator_code and use_of_energy_balance_code."
-            )
-            return result
-        except requests.RequestException as e:
-            return {"error": str(e), "statusCode": False}
+            dims = _load_energy_dimensions()
+        except (OSError, json.JSONDecodeError) as e:
+            return {"error": f"Could not load energy dimensions: {e}", "statusCode": False}
+
+        indicators = [
+            {
+                "indicator_code": item["code"],
+                "indicator": item["description"],
+                "description": item["description"],
+            }
+            for item in dims.get("indicators", [])
+        ]
+        return {
+            "data": indicators,
+            "types_of_flow_of_energy": dims.get("types_of_flow_of_energy", []),
+            "statusCode": True,
+            "_note": (
+                "Step 1: pick types_of_flow_of_energy_code — 1=Energy Indicators, 2=Energy Supply, "
+                "3=Energy Consumption. Module 1 uses indicator_code (statistical indicators, not KToE/PetaJoules). "
+                "Modules 2 and 3 use supply/consumption breakdown filters (see get_metadata). "
+                "get_data requires types_of_flow_of_energy_code; financial_year accepts YYYY-YY "
+                "(optional (P) suffix). Unit (KToE, PetaJoule, %, …) is on each row."
+            ),
+        }
 
     def get_energy_filters(
         self,
-        indicator_code: int = 1,
-        use_of_energy_balance_code: int = 1
+        types_of_flow_of_energy_code: int,
+        indicator_code: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """Fetch available Energy filters for given indicator and balance type.
+        """Return valid filter codes for an Energy module (from packaged dimension tables)."""
+        try:
+            dims = _load_energy_dimensions()
+        except (OSError, json.JSONDecodeError) as e:
+            return {"error": f"Could not load energy dimensions: {e}", "statusCode": False}
 
-        Args:
-            indicator_code: 1 (KToE) or 2 (PetaJoules)
-            use_of_energy_balance_code: 1 (Supply) or 2 (Consumption)
-        """
-        params = {
-            "indicator_code": indicator_code,
-            "use_of_energy_balance_code": use_of_energy_balance_code,
+        code_lists = {
+            item["code"]: item["description"]
+            for item in dims.get("types_of_flow_of_energy", [])
+        }
+        if types_of_flow_of_energy_code not in code_lists:
+            return {
+                "error": f"types_of_flow_of_energy_code={types_of_flow_of_energy_code} is not valid.",
+                "valid_codes": code_lists,
+                "statusCode": False,
+            }
+
+        def as_rows(key: str, code_key: str) -> list:
+            return [{code_key: row["code"], "description": row["description"]} for row in dims.get(key, [])]
+
+        filter_values: Dict[str, Any] = {
+            "financial_year": [{"financial_year": y} for y in dims.get("financial_years", [])],
         }
 
-        try:
-            response = self.session.get(
-                f"{self.base_url}/api/energy/getEnergyFilterByIndicatorId",
-                params=params,
-                timeout=30
+        if types_of_flow_of_energy_code == 1:
+            filter_values["indicator_code"] = as_rows("indicators", "indicator_code")
+            filter_values["category_code"] = as_rows("categories", "category_code")
+        elif types_of_flow_of_energy_code == 2:
+            filter_values["types_of_flow_code"] = as_rows("types_of_flow", "types_of_flow_code")
+            filter_values["commodity_code"] = as_rows("commodities", "commodity_code")
+        elif types_of_flow_of_energy_code == 3:
+            filter_values["major_consuming_sector_code"] = as_rows(
+                "major_consuming_sectors", "major_consuming_sector_code"
             )
-            response.raise_for_status()
-            return response.json()
-        except requests.RequestException as e:
-            return {"error": str(e), "statusCode": False}
+            filter_values["sub_sector_code"] = [
+                {
+                    "sub_sector_code": row["code"],
+                    "description": row["description"],
+                    "major_consuming_sector_code": row.get("major_consuming_sector_code"),
+                }
+                for row in dims.get("sub_sectors", [])
+            ]
+
+        return {
+            "filter_values": filter_values,
+            "types_of_flow_of_energy_code": types_of_flow_of_energy_code,
+            "types_of_flow_of_energy": code_lists[types_of_flow_of_energy_code],
+            "indicator_code": indicator_code,
+            "statusCode": True,
+            "msg": "Filter values loaded from ESI dimension tables (portal filter API deprecated).",
+        }
 
     # =========================================================================
     # AISHE (All India Survey on Higher Education) Methods

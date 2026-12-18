@@ -1,0 +1,341 @@
+{
+  "source": "energy_db_backup_2026-12-18_095607.sql",
+  "types_of_flow_of_energy": [
+    {
+      "code": 1,
+      "description": "Energy Indicators"
+    },
+    {
+      "code": 2,
+      "description": "Energy Supply"
+    },
+    {
+      "code": 3,
+      "description": "Energy Consumption"
+    }
+  ],
+  "indicators": [
+    {
+      "code": 1,
+      "description": "Energy use per capita"
+    },
+    {
+      "code": 3,
+      "description": "Efficiency of energy conversion and distribution"
+    },
+    {
+      "code": 4,
+      "description": "Reserves-to-production ratio"
+    },
+    {
+      "code": 5,
+      "description": "Resources-to-production ratio"
+    },
+    {
+      "code": 7,
+      "description": "Sectoral Electricity Intensities"
+    },
+    {
+      "code": 8,
+      "description": "Fuel shares in Total Primary Energy Supply (TPES)"
+    },
+    {
+      "code": 9,
+      "description": "Fuel share in Total Final Energy Consumption (TFC)"
+    },
+    {
+      "code": 10,
+      "description": "Fuel share in electricity"
+    },
+    {
+      "code": 11,
+      "description": "Net energy import dependency"
+    },
+    {
+      "code": 12,
+      "description": "Stocks of critical fuels per corresponding fuel consumption"
+    }
+  ],
+  "types_of_flow": [
+    {
+      "code": 1,
+      "description": "Production"
+    },
+    {
+      "code": 2,
+      "description": "Import"
+    },
+    {
+      "code": 3,
+      "description": "Export"
+    },
+    {
+      "code": 4,
+      "description": "Stock changes"
+    },
+    {
+      "code": 5,
+      "description": "Total primary supply"
+    }
+  ],
+  "commodities": [
+    {
+      "code": 1,
+      "description": "Coal"
+    },
+    {
+      "code": 4,
+      "description": "Oil Products"
+    },
+    {
+      "code": 5,
+      "description": "Liquified Petroleum Gas (LPG)"
+    },
+    {
+      "code": 8,
+      "description": "Diesel (High-Speed Diesel + Light Diesel Oil)"
+    },
+    {
+      "code": 9,
+      "description": "Fuel Oil"
+    },
+    {
+      "code": 20,
+      "description": "Electricity"
+    },
+    {
+      "code": 21,
+      "description": "Total"
+    }
+  ],
+  "major_consuming_sectors": [
+    {
+      "code": 1,
+      "description": "Industry"
+    },
+    {
+      "code": 3,
+      "description": "Other"
+    }
+  ],
+  "sub_sectors": [
+    {
+      "code": 1,
+      "description": "Iron and steel",
+      "major_consuming_sector_code": 1
+    },
+    {
+      "code": 2,
+      "description": "Chemical and petrochemical",
+      "major_consuming_sector_code": 1
+    },
+    {
+      "code": 3,
+      "description": "Non-ferrous metals",
+      "major_consuming_sector_code": 1
+    },
+    {
+      "code": 4,
+      "description": "Machinery",
+      "major_consuming_sector_code": 1
+    },
+    {
+      "code": 5,
+      "description": "Mining and quarrying",
+      "major_consuming_sector_code": 1
+    },
+    {
+      "code": 6,
+      "description": "Paper, pulp and print",
+      "major_consuming_sector_code": 1
+    },
+    {
+      "code": 7,
+      "description": "Construction",
+      "major_consuming_sector_code": 1
+    },
+    {
+      "code": 8,
+      "description": "Textile and leather",
+      "major_consuming_sector_code": 1
+    },
+    {
+      "code": 9,
+      "description": "Non-specified (industry)",
+      "major_consuming_sector_code": 1
+    },
+    {
+      "code": 10,
+      "description": "Road",
+      "major_consuming_sector_code": 2
+    },
+    {
+      "code": 11,
+      "description": "Domestic aviation",
+      "major_consuming_sector_code": 2
+    },
+    {
+      "code": 12,
+      "description": "Rail",
+      "major_consuming_sector_code": 2
+    },
+    {
+      "code": 13,
+      "description": "Pipeline transport",
+      "major_consuming_sector_code": 2
+    },
+    {
+      "code": 14,
+      "description": "Domestic navigation",
+      "major_consuming_sector_code": 2
+    },
+    {
+      "code": 15,
+      "description": "Non-specified (transport)",
+      "major_consuming_sector_code": 2
+    },
+    {
+      "code": 18,
+      "description": "Agriculture/forestry",
+      "major_consuming_sector_code": 3
+    },
+    {
+      "code": 20,
+      "description": "Non-energy use industry/transformation/energy",
+      "major_consuming_sector_code": 5
+    },
+    {
+      "code": 21,
+      "description": "Non-energy use in transport",
+      "major_consuming_sector_code": 5
+    },
+    {
+      "code": 22,
+      "description": "Non-energy use in other",
+      "major_consuming_sector_code": 5
+    },
+    {
+      "code": 23,
+      "description": "Electricity output-main activity producer electricity plants",
+      "major_consuming_sector_code": 4
+    },
+    {
+      "code": 24,
+      "description": "Electricity output-autoproducer electricity plants",
+      "major_consuming_sector_code": 4
+    },
+    {
+      "code": 25,
+      "description": "Non-metallic minerals",
+      "major_consuming_sector_code": 1
+    },
+    {
+      "code": 26,
+      "description": "Transport equipment",
+      "major_consuming_sector_code": 1
+    },
+    {
+      "code": 27,
+      "description": "Food, beverages and tobacco",
+      "major_consuming_sector_code": 1
+    },
+    {
+      "code": 28,
+      "description": "Wood and wood products",
+      "major_consuming_sector_code": 1
+    }
+  ],
+  "categories": [
+    {
+      "code": 1,
+      "description": "Total Primary Energy Supply  (TPES)"
+    },
+    {
+      "code": 2,
+      "description": "Total Final Energy Consumption (TFC)"
+    },
+    {
+      "code": 3,
+      "description": "Electricity"
+    },
+    {
+      "code": 4,
+      "description": "All"
+    },
+    {
+      "code": 5,
+      "description": "Coal"
+    },
+    {
+      "code": 6,
+      "description": "Lignite"
+    },
+    {
+      "code": 7,
+      "description": "Crude Oil"
+    },
+    {
+      "code": 8,
+      "description": "Natural Gas"
+    },
+    {
+      "code": 9,
+      "description": "Industry"
+    },
+    {
+      "code": 10,
+      "description": "Agriculture"
+    },
+    {
+      "code": 11,
+      "description": "Transport"
+    },
+    {
+      "code": 12,
+      "description": "Nuclear Power"
+    },
+    {
+      "code": 13,
+      "description": "Renewable Energy"
+    },
+    {
+      "code": 14,
+      "description": "Oil Products"
+    },
+    {
+      "code": 15,
+      "description": "Electricity"
+    },
+    {
+      "code": 16,
+      "description": "Thermal Energy"
+    },
+    {
+      "code": 17,
+      "description": "Hydro Power"
+    },
+    {
+      "code": 18,
+      "description": "Renewable Energy (Other Than Hydro)"
+    },
+    {
+      "code": 19,
+      "description": "Overall"
+    }
+  ],
+  "financial_years": [
+    "2012-13",
+    "2013-14",
+    "2014-15",
+    "2015-16",
+    "2016-17",
+    "2017-18",
+    "2018-19",
+    "2019-20",
+    "2020-21",
+    "2021-22",
+    "2022-23",
+    "2023-24",
+    "2024-25(P)"
+  ]
+}

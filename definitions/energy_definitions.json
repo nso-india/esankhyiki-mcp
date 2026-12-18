@@ -1,12 +1,52 @@
 [
   {
     "indicator_code": 1,
-    "name": "Energy Balance ( in KToE )",
-    "description": "Energy Balance ( in KToE )"
+    "name": "Energy use per capita",
+    "description": "Energy use per capita"
   },
   {
-    "indicator_code": 2,
-    "name": "Energy Balance ( in PetaJoules )",
-    "description": "Energy Balance ( in PetaJoules )"
+    "indicator_code": 3,
+    "name": "Efficiency of energy conversion and distribution",
+    "description": "Efficiency of energy conversion and distribution"
+  },
+  {
+    "indicator_code": 4,
+    "name": "Reserves-to-production ratio",
+    "description": "Reserves-to-production ratio"
+  },
+  {
+    "indicator_code": 5,
+    "name": "Resources-to-production ratio",
+    "description": "Resources-to-production ratio"
+  },
+  {
+    "indicator_code": 7,
+    "name": "Sectoral Electricity Intensities",
+    "description": "Sectoral Electricity Intensities"
+  },
+  {
+    "indicator_code": 8,
+    "name": "Fuel shares in Total Primary Energy Supply (TPES)",
+    "description": "Fuel shares in Total Primary Energy Supply (TPES)"
+  },
+  {
+    "indicator_code": 9,
+    "name": "Fuel share in Total Final Energy Consumption (TFC)",
+    "description": "Fuel share in Total Final Energy Consumption (TFC)"
+  },
+  {
+    "indicator_code": 10,
+    "name": "Fuel share in electricity",
+    "description": "Fuel share in electricity"
+  },
+  {
+    "indicator_code": 11,
+    "name": "Net energy import dependency",
+    "description": "Net energy import dependency"
+  },
+  {
+    "indicator_code": 12,
+    "name": "Stocks of critical fuels per corresponding fuel consumption",
+    "description": "Stocks of critical fuels per corresponding fuel consumption"
   }
 ]
