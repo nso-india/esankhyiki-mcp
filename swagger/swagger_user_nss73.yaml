@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: National Sample Survey (NSS 73rd Round)
-  version: 1.0.0
+  version: 1.0.1
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -23,7 +23,7 @@ paths:
         - `5` = GVA per Worker → `gva_per_worker_code` (working hours)
         - `6` = GVA per Enterprise → (no special sub-filter)
         - **Note:** `activity_category_code` and `enterprises_by_ownership_code` are mutually exclusive — they come from separate NSS survey tables and were never cross-tabulated together.
-        - **Note:** `activity_category_code` is not a valid dimension for indicators `5` and `6` (GVA-based) at all — these are only broken down at the `broad_activity_category_code` level, not the fine-grained activity list.
+        - **Note:** `activity_category_code` applies to indicators `1`, `3`, `4`, `5` and `6` (not `2`). Codes 49 (Electricity) and 50 (All activities) exist only for indicators `3`-`6`.
       parameters:
       - name: indicator_code
         in: query
@@ -65,7 +65,7 @@ paths:
         schema:
           type: string
           pattern: ^\d+(,\d+)*$
-        description: Broad Activity Category code (1=Manufacturing, 2=Trade, 3=Other services, 5=Non-captive electricity generation and transmission. Comma separated for multiple values)
+        description: Broad Activity Category code (1=Manufacturing, 2=Trade, 3=Other services, 4=All (indicators 2-6), 5=Non-captive electricity generation and transmission (indicator 1 only). Comma separated for multiple values)
       - name: enterprise_type_code
         in: query
         schema:
@@ -82,6 +82,7 @@ paths:
           Manufacturing: 1-25=Specific activities, 26=All Manufacturing.
           Trade: 27-31=Specific activities, 32=All Trade.
           Services: 33-47=Specific activities, 48=All Services.
+          Electricity: 49=Electricity (non-captive generation & transmission), 50=All activities (indicators 3-6 only).
       - name: hired_workers_code
         in: query
         schema:

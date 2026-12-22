@@ -1195,7 +1195,7 @@ class MoSPI:
         """Fetch list of NSS78 indicators from MoSPI API.
 
         Returns indicators from NSS 78th Round (Living Conditions - drinking water,
-        sanitation, digital connectivity, migration, household assets).
+        sanitation, digital connectivity, migration, new house purchase/construction).
         """
         try:
             response = self.session.get(
@@ -1403,7 +1403,7 @@ class MoSPI:
         Map NSS76 indicator_code to survey_code.
 
         survey_code=1 -> Disability statistics (indicators 1-13)
-        survey_code=2 -> Housing, drinking water, sanitation (indicators 14-26)
+        survey_code=2 -> Housing, drinking water, sanitation (indicators 14-16, 18-26)
         """
         if 1 <= indicator_code <= 13:
             return 1
@@ -1441,7 +1441,7 @@ class MoSPI:
             result["count"] = len(result["data"])
             result["_note"] = (
                 "survey_code=1 (Disability): indicators 1-13. "
-                "survey_code=2 (Housing & drinking water): indicators 14-26. "
+                "survey_code=2 (Housing & drinking water): indicators 14-16, 18-26. "
                 "Pass survey_code in get_metadata/get_data or rely on auto-derivation from indicator_code."
             )
             return result
@@ -1462,7 +1462,7 @@ class MoSPI:
                 return {
                     "error": (
                         f"Invalid indicator_code {indicator_code}. "
-                        "Valid ranges: 1-13 (Disability), 14-26 (Housing & water)."
+                        "Valid ranges: 1-13 (Disability), 14-16, 18-26 (Housing & water)."
                     ),
                     "statusCode": False,
                 }
@@ -1558,7 +1558,7 @@ class MoSPI:
         Map NSS80 indicator_code to survey_code.
 
         survey_code=1 -> Telecom (CMST) indicators 1-20
-        survey_code=2 -> Education (CMSE) indicators 23-42
+        survey_code=2 -> Education (CMSE) indicators 23-25, 28-42
         """
         if 1 <= indicator_code <= 20:
             return 1
@@ -1608,7 +1608,7 @@ class MoSPI:
         """Fetch available NSS80 filters for given indicator.
 
         Args:
-            indicator_code: Indicator code (1-42). 1-20 = Telecom (CMST) module, 23-42 = Education (CMSE) module.
+            indicator_code: Indicator code (1-42). 1-20 = Telecom (CMST) module, 23-25, 28-42 = Education (CMSE) module.
             survey_code: Survey module (1=CMST Telecom, 2=CMSE Education).
                          Auto-derived from indicator_code if not supplied.
         """
@@ -1618,7 +1618,7 @@ class MoSPI:
                 return {
                     "error": (
                         f"Invalid indicator_code {indicator_code}. "
-                        "Valid ranges: 1-20 Telecom (CMST), 23-42 Education (CMSE)."
+                        "Valid ranges: 1-20 Telecom (CMST), 23-25, 28-42 Education (CMSE)."
                     ),
                     "statusCode": False,
                 }

@@ -1,16 +1,16 @@
 openapi: 3.0.1
 info:
   title: National Sample Survey (NSS 77th Round)
-  version: 1.0.12
+  version: 1.0.14
   description: |
-    NSS 77th Round ΓÇö two modules on the same API base `/api/nss-77/`:
+    NSS 77th Round - two modules on the same API base `/api/nss-77/`:
     - **land_livestock** (portal `nss77`): `getIndicatorList`, `getFilterByIndicatorId`, `getNss77Records`
-    - **aidis** (portal `nss77a`): see `swagger_user_nss77_aidis.yaml` ΓÇö `getNss77AidisRecords` (survey_code=1, limit 20ΓÇô100)
+    - **aidis** (portal `nss77a`): see `swagger_user_nss77_aidis.yaml` - `getNss77AidisRecords` (survey_code=1, limit 20-100)
 servers:
 - url: https://api.mospi.gov.in/
 tags:
 - name: NSS77
-  description: NSS 77th Round ΓÇö Land & Livestock + AIDIS (Debt & Investment).
+  description: NSS 77th Round - Land & Livestock + AIDIS (Debt & Investment).
 paths:
   /api/nss-77/getNss77Records:
     get:
@@ -18,14 +18,14 @@ paths:
       - NSS77
       description: |
         Data endpoint for NSS77. Routes by `module`:
-        - `land_livestock` ΓåÆ `/api/nss-77/getNss77Records`
-        - `aidis` ΓåÆ `/api/nss-77/getNss77AidisRecords` (requires `survey_code=1`, minimum `limit=20`)
+        - `land_livestock` -> `/api/nss-77/getNss77Records`
+        - `aidis` -> `/api/nss-77/getNss77AidisRecords` (requires `survey_code=1`, minimum `limit=20`)
         Pass `module` when `indicator_code` is ambiguous (16-19, 24, 26, 29, 32, 34, 36).
       operationId: NSS77IndicatorValues.
       parameters:
       - name: module
         in: query
-        description: Survey module ΓÇö land_livestock (Land & Livestock) or aidis (AIDIS / nss77a). Required for overlapping indicator codes.
+        description: Survey module - land_livestock (Land & Livestock) or aidis (AIDIS / nss77a). Required for overlapping indicator codes.
         schema:
           type: string
           enum:
@@ -119,9 +119,9 @@ paths:
         description: Filter by visit name (Visit 1, Visit 2, etc.)
         schema:
           type: string
-      - name: land_possessed_hosehold_code
+      - name: land_possessed_household_code
         in: query
-        description: Enter the Land Possessed Household code
+        description: Enter the Land Possessed Household code (get_data also accepts the old name land_possessed_hosehold_code)
         schema:
           type: string
           pattern: ^\d+(,\d+)*$

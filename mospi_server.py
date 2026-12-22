@@ -333,7 +333,11 @@ YEAR_FILTER_WORKAROUND = {
 SPLIT_MULTI_VALUE_PARAMS = {
     "NAS": "indicator_code",
 }
-
+# Filter names that differ from the API name (e.g. a spelling mistake in the DB/API):
+# dataset -> {name the user may send: name the API expects}. get_data renames them before validation.
+PARAM_ALIASES = {
+    "NSS77": {"land_possessed_hosehold_code": "land_possessed_household_code"},
+}
 
 def _get_data_per_value(api_dataset: str, filters: Dict[str, str], param: str, values: list) -> Dict[str, Any]:
     """Call the API once per value of param and merge the rows (meta_data: totalRecords summed,
@@ -1334,7 +1338,7 @@ def get_metadata(
         
         elif dataset == "NSS76":
             if indicator_code is None:
-                return {"error": "indicator_code is required for NSS76. Disability=1-13, Housing & water=14-26."}
+                return {"error": "indicator_code is required for NSS76. Disability=1-13, Housing & water=14-16, 18-26."}
             survey_code, err = _safe_int(survey_code, "survey_code")
             if err:
                 return err
@@ -1342,7 +1346,7 @@ def get_metadata(
             result["api_params"] = get_swagger_param_definitions("NSS76")
             result["parameter_notes"] = (
                 "survey_code is required by the data API. 1=Disability module (indicators 1-13), "
-                "2=Housing & drinking water module (indicators 14-26). "
+                "2=Housing & drinking water module (indicators 14-16, 18-26). "
                 "Auto-derived from indicator_code if omitted. "
                 "state_code=37 is All-India (dataset-specific). Filter keys use id/label (e.g. state, gender, sector)."
             )
@@ -1367,7 +1371,7 @@ def get_metadata(
 
         elif dataset == "NSS80":
             if indicator_code is None:
-                return {"error": "indicator_code is required for NSS80. CMST=1-20, CMSE=23-42."}
+                return {"error": "indicator_code is required for NSS80. CMST=1-20, CMSE=23-25, 28-42."}
             survey_code, err = _safe_int(survey_code, "survey_code")
             if err:
                 return err
@@ -1812,6 +1816,11 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
         if hidden:
             return hidden
         _envstats_rename_filters(transformed_filters)
+        
+    # Accept alternative filter names (PARAM_ALIASES) and send the API name
+    for user_name, api_name in PARAM_ALIASES.get(dataset, {}).items():
+        if user_name in transformed_filters and api_name not in transformed_filters:
+            transformed_filters[api_name] = transformed_filters.pop(user_name)
 
     # Validate params against swagger spec
     state_note = resolve_all_india(dataset, transformed_filters)
@@ -1972,7 +1981,7 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "CPI": {
                 "name": "Consumer Price Index",
-                "description": "Hierarchical commodity structure (Groups and Items) across several base years. Tracks consumer inflation across 600+ items organized into food, fuel, housing, clothing, and miscellaneous categories. Supports state-level analysis at group level and All-India analysis at item level. The latest base year, the All-India state code and the food-inflation (CFPI) group differ by base year; get_metadata reads them from the API",
+                "description": "Hierarchical commodity structure (Groups and Items) across several base years. Tracks consumer inflation. Base year 2024 (default) follows COICOP 2018: 12 divisions (codes 01-11 and 13, e.g. Food and beverages; Housing, water, electricity, gas and other fuels) plus CPI (General) as code 0, with 43 groups, 92 classes, 162 sub-classes and 358 items. Older base years use the earlier structure: 2012 has 6 groups and 299 items, 2010 has 5 groups and 318 items (each plus General and Consumer Food Price). get_metadata lists the codes for each base year. Supports state-level analysis at group level and All-India analysis at item level. The latest base year, the All-India state code and the food-inflation (CFPI) group differ by base year; get_metadata reads them from the API",
                 "use_for": "Retail inflation, food inflation (CFPI), price indices, cost of living, commodity price trends"
             },
             "IIP": {
@@ -2032,7 +2041,7 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "RBI": {
                 "name": "RBI Statistics",
-                "description": "39 indicators on external sector: foreign trade (direction by country, commodity exports/imports in USD/INR), balance of payments (overall BoP, invisibles, key components-quarterly and annual), external debt, forex reserves, NRI deposits, and exchange rates (155 currencies, SDR, monthly averages, highs/lows, forward premia). Comprehensive for trade and currency analysis.",
+                "description": "39 indicators on external sector: foreign trade (direction by country, commodity exports/imports in USD/INR), balance of payments (overall BoP, invisibles, key components-quarterly and annual), external debt, forex reserves: get_metadata shows the latest period (monthly data currently ends June 2025), NRI deposits, and exchange rates (130 currencies, SDR, monthly averages, highs/lows, forward premia). Comprehensive for trade and currency analysis.",
                 "use_for": "Foreign trade, exports, imports, balance of payments, forex reserves, exchange rates, external debt, NRI deposits"
             },
             "NSS77": {
@@ -2042,8 +2051,8 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "NSS78": {
                 "name": "NSS78 (78th Round - Living Conditions)",
-                "description": "14 indicators on household living standards: drinking water access (improved sources, piped supply), sanitation (exclusive latrines, handwashing facilities), digital connectivity (mobile phones, broadband, mass media), transport access, household assets, sources of finance, and migration patterns (reasons, income changes, usual residence). From 2020-21 survey.",
-                "use_for": "Household amenities, drinking water, sanitation, digital connectivity, migration, household assets, living standards"
+                "description": "14 indicators on household living standards: drinking water access (improved sources, piped supply), sanitation (exclusive latrines, handwashing facilities), digital connectivity (mobile phones, broadband, mass media), transport access, first-time purchase/construction of a new house after 31.03.2014 and its sources of finance, air conditioner/cooler possession, and migration patterns (reasons, income changes, usual residence). From 2020-21 survey.",
+                "use_for": "Household amenities, drinking water, sanitation, digital connectivity, migration, new house purchase/construction, housing finance, living standards"
             },
             "NSS79": {
                 "name": "NSS79 (79th Round - CAMS + AYUSH)",
@@ -2088,18 +2097,18 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "NSS76": {
                 "name": "NSS76 (76th Round - Disability + Housing & Drinking Water)",
-                "description": "25 indicators from NSS 76th Round in two modules. Disability module (survey_code=1, indicators 1-13): prevalence of disability, literacy and education among persons with disability, employment, care arrangements, and receipt of aid/help by state/UT. Housing & water module (survey_code=2, indicators 14-26): principal and supplementary sources of drinking water, sufficiency of supply, treatment methods, housing characteristics (floor area, living rooms, plinth level, approach road, separate kitchen, floors), latrine use, and flood experience.",
-                "use_for": "Disability statistics, persons with disability literacy and education, care givers, aid and help for disabled, drinking water sources, water treatment, housing quality, latrine access, household amenities, flood experience, NSS 76th round"
+                "description": "25 indicators from NSS 76th Round in two modules. Disability module (survey_code=1, indicators 1-13): prevalence and type of disability, literacy and education among persons with disability, disability since birth or not, treatment taken, aid/appliances advised and acquired (locomotor, visual, hearing), care giver arrangements, use of public transport and public buildings, and receipt of aid/help by state/UT. Housing & water module (survey_code=2, indicators 14-16, 18-26; 17 is not available): principal and supplementary sources of drinking water, sufficiency of supply, covering of storage containers, treatment methods, latrine use, bathroom and latrine within premises, and housing characteristics (plinth level, also by experience of flood; floor area; living rooms; separate kitchen with tap; approach road).",
+                "use_for": "Disability statistics, persons with disability literacy and education, care givers, aid and help for disabled, drinking water sources, water treatment, housing quality, latrine access, household amenities, plinth level by flood experience, NSS 76th round"
             },
             "NSS80": {
                 "name": "NSS80 (80th Round - Telecom (CMST) + Education (CMSE))",
-                "description": "38 indicators from two modules of NSS 80th Round. Telecom (CMST) module (Comprehensive Modular Survey: Telecom, indicators 1-20): mobile phone ownership and usage in last 3 months, internet usage and frequency, type of portable device and network used, ability to send/receive email and attachments, ability to copy-paste, create electronic documents and presentations, online banking ability and modes of transaction, ability to report cybercrime, household possession of landline/mobile/optical fiber, household internet facility by service type, reasons for not having internet, and household online purchases by type of goods. Education (CMSE) module (Comprehensive Modular Survey: Education, indicators 23-42): covers student enrolment patterns, type of school and level of enrolment, expenditure on school education including course fees, books, uniforms, transport and other related expenses, participation in private coaching and associated expenditure, household spending on education, sources of funding for educational expenses, distribution of students across education categories, and household support for school education.",
+                "description": "38 indicators from two modules of NSS 80th Round. Telecom (CMST) module (Comprehensive Modular Survey: Telecom, indicators 1-20): mobile phone ownership and usage in last 3 months, internet usage and frequency, type of portable device and network used, ability to send/receive email and attachments, ability to copy-paste, create electronic documents and presentations, online banking ability and modes of transaction, ability to report cybercrime, household possession of landline/mobile/optical fiber, household internet facility by service type, reasons for not having internet, and household online purchases by type of goods. Education (CMSE) module (Comprehensive Modular Survey: Education, indicators 23-25, 28-42): covers student enrolment patterns, type of school and level of enrolment, expenditure on school education including course fees, books, uniforms, transport and other related expenses, participation in private coaching and associated expenditure, household spending on education, sources of funding for educational expenses, distribution of students across education categories, and household support for school education.",
                 "use_for": "Mobile phone usage, internet access, digital literacy, online banking, cybercrime awareness, e-commerce participation, school enrolment, education expenditure, private coaching, household telecom connectivity, online shopping, school expenditure, course fees, books, uniforms, transport, private tuition, education expenditure by household, CMST survey, CMSE survey, comprehensive modular survey, household support for education"
             },
             "NSS73": {
                 "name": "NSS73 (73rd Round - Unincorporated Non-Agricultural Enterprises in India)",
                 "description": "6 indicators from the NSS 73rd Round (2015-16) survey covering Unincorporated Non-Agricultural Enterprises in India, with statistics broken down by state/UT, sector (rural/urban), broad activity category (Manufacturing, Trade, Other services, Non-captive electricity), enterprise type (Own Account Enterprises vs Establishment), and - depending on the indicator - further dimensions such as detailed activity category, ownership type, gender, employment type, worker category, or normal working hours per day.",
-                "use_for": "Querying enterprise counts, ownership patterns, workforce composition (gender, employment type, worker category), hired-worker emoluments, and Gross Value Added (GVA) per worker or per enterprise across India's informal non-agricultural sector. Note: each indicator supports only a specific subset of filters (e.g., activity_category_code applies to indicator 1 only; enterprises_by_ownership_code applies to indicator 2 only; gva_per_worker_code applies to indicators 5-6 only) - combining filters across indicators returns no data, since the underlying survey tables were never cross-tabulated together."
+                "use_for": "Querying enterprise counts, ownership patterns, workforce composition (gender, employment type, worker category), hired-worker emoluments, and Gross Value Added (GVA) per worker or per enterprise across India's informal non-agricultural sector. Note: each indicator supports only a specific subset of filters (e.g., activity_category_code applies to indicators 1 and 3-6, not 2; enterprises_by_ownership_code applies to indicator 2 only; gva_per_worker_code applies to indicators 5-6 only) - combining filters across indicators returns no data, since the underlying survey tables were never cross-tabulated together."
             },
             "NSS74": {
                 "name": "NSS74 (74th Round - Services Sector Enterprises in India)",
