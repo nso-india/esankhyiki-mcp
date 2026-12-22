@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: National Sample Survey (NSS 80th Round)
-  version: 1.0.0
+  version: 1.0.1
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -12,7 +12,7 @@ paths:
     get:
       tags:
       - National Sample Survey (NSS 80th Round - Telecom (CMST) + Education (CMSE))
-      description: Indicator-wise data from NSS 80th Round. Indicators 1-20 are Telecom (CMST) module, indicators 23-42 are Education (CMSE) module.
+      description: Indicator-wise data from NSS 80th Round. Indicators 1-20 are Telecom (CMST) module, indicators 23-25 and 28-42 are Education (CMSE) module.
       operationId: NSS80IndicatorValues
       parameters:
       - name: indicator_code
@@ -21,7 +21,7 @@ paths:
         schema:
           type: integer
           pattern: ^\d+$
-        description: Indicator code(1-42). Indicators 1-20 = Telecom (CMST) module(Digital literacy, Cyber security, Online banking, Broadband, Internet access and usage, telecom infrastructure), indicators 23-42 = Education (CMSE) module (expenditure, Educational support, Private coaching, fees, Type of school).
+        description: Indicator code(1-42). Indicators 1-20 = Telecom (CMST) module(Digital literacy, Cyber security, Online banking, Broadband, Internet access and usage, telecom infrastructure), indicators 23-25, 28-42 = Education (CMSE) module (expenditure, Educational support, Private coaching, fees, Type of school).
       - name: sub_indicator_code
         in: query
         schema:

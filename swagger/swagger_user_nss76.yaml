@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: National Sample Survey (NSS 76th Round)
-  version: 1.0.0
+  version: 1.0.1
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -15,7 +15,7 @@ paths:
       operationId: NSS76IndicatorValues.
       description: |
         - **Required:** `indicator_code`
-        - **Required in practice:** `survey_code` (1=Disability indicators 1-13, 2=Housing & drinking water indicators 14-26)
+        - **Required in practice:** `survey_code` (1=Disability indicators 1-13, 2=Housing & drinking water indicators 14-16, 18-26)
         - **Multi-value:** every filter `*_code` accepts comma-separated values (e.g. `state_code=1,2,3`)
         - **Shared filters (optional):** sub_indicator_code, state_code (37=All India), sector_code, gender_code, quintile_class_code, month_code
         - **Disability-module filters (survey_code=1):** disability_type_code, treatment_taken_code, arrangement_of_caregiver_code, use_of_public_transport_code, status_of_receipt_of_aid_help_code
@@ -28,7 +28,7 @@ paths:
           name: indicator_code
           required: true
           schema: { type: integer }
-          description: Enter the indicator code (1-13 Disability module, 14-26 Housing & water module; code 17 unused)
+          description: Enter the indicator code (1-13 Disability module, 14-16 and 18-26 Housing & water module; code 17 not available)
         - in: query
           name: survey_code
           schema: { type: string }

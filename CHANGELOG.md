@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
+### Fixed
+- NSS77 (O-28): the API now uses `land_possessed_household_code` (was misspelled `land_possessed_hosehold_code`). The old name is now ignored by the API, so the size-class filter returned all rows. The swagger uses the new name, and `get_data` maps the old name to it. Changed `mospi_server.py` and `swagger_user_nss77.yaml` (v1.0.14).
+- RBI (O-21): description said "155 currencies"; the DB has 130. Now says 130 and that forex reserve data ends June 2025. The DB label is now also 130, so the `name` in `rbi_definitions.json` matches the portal. Changed `mospi_server.py` and `rbi_definitions.json`.
+- CPI (O-11): description said "600+ items" (old structure). Now describes base year 2024: 12 divisions, 358 items. Changed `mospi_server.py`.
+- ENVSTATS (O-26): typo "Districsts" fixed in the indicator 104 definition. Changed `envstats_definitions.json`.
+- NSS78 (O-22): indicator 9 was defined as "Household Assets", but it is about buying/building a new house after 31.03.2014. Definitions 2-15 rewritten and names match the portal. Changed `nss78_definitions.json`, `mospi_server.py` and `client.py`.
+- NSS73 (O-23): filter docs now list 4=All, 5=Electricity (indicator 1 only) and activity codes 49-50 (indicators 3-6). Changed `swagger_user_nss73.yaml` and `mospi_server.py`.
+- NSS76, NSS80 (O-18): indicator ranges corrected (NSS76: 1-16, 18-26; NSS80: 1-20, 23-25, 28-42), and NSS76 no longer promises employment/flood indicators. Changed `mospi_server.py`, `client.py` and both swaggers.
+
 ### Changed
 - ENERGY aligned with the 2026 ESI API and database (`energy_db_backup_2026-12-18`): `types_of_flow_of_energy_code` (1=Indicators, 2=Supply, 3=Consumption) replaces `use_of_energy_balance_code` and KToE/PetaJoules indicator codes. `swagger_user_energy.yaml` (v1.0.11 -> v1.1.0), `definitions/energy_definitions.json`, new `definitions/energy_dimensions.json`, `get_energy_indicators` / `get_energy_filters` in `client.py`, ENERGY branches in `mospi_server.py`, and ENERGY health-check params in `tests/test_mcp_server.py`. Legacy filter names are mapped in `get_data` where possible (`year` / e-Sankhyiki `financial_year_code` -> `financial_year`, old commodity/sector codes).
 

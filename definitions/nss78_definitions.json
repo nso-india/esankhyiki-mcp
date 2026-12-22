@@ -1,72 +1,72 @@
 [
   {
     "indicator_code": 2,
-    "name": "Access to Improved Source of Drinking Water",
-    "description": "Access to Improved Source of Drinking Water"
+    "name": "Percentage of Persons Reported to Have Access to Piped Water into Dwelling or Yard/plot and Reported to Have Access to Improved Source of Drinking Water",
+    "description": "Percentage of persons who reported access to piped water into dwelling or yard/plot, and percentage of persons who reported access to an improved source of drinking water. Improved source of drinking water includes bottled water, piped water into dwelling, piped water to yard/plot, piped water from neighbour, public tap/standpipe, tube well, hand pump, protected well, public and private tanker trucks, protected spring and rainwater collection."
   },
   {
     "indicator_code": 3,
-    "name": "Improved Source of Drinking Water Within Household",
-    "description": "Improved Source of Drinking Water Within Household"
+    "name": "Percentage of Persons Reported Access to Drinking Water, Exclusive Access to Drinking Water, Access to Improved Source of Drinking Water and Sufficiency of Drinking Water",
+    "description": "Percentage of persons who reported access to drinking water, exclusive access to drinking water, access to an improved source of drinking water, and sufficiency of drinking water. Improved source of drinking water includes bottled water, piped water into dwelling, piped water to yard/plot, piped water from neighbour, public tap/standpipe, tube well, hand pump, protected well, public and private tanker trucks, protected spring and rainwater collection."
   },
   {
     "indicator_code": 4,
-    "name": "Exclusive Access to Improved Latrine",
-    "description": "Exclusive Access to Improved Latrine"
+    "name": "Percentage of Persons Reported Access to Improved Latrine and Exclusive Access to Improved Latrine for Each State, Among Persons Reported to Have Access to Latrine",
+    "description": "Among persons who reported access to a latrine, percentage of persons who reported access to an improved latrine and exclusive access to an improved latrine, for each State/UT. Improved latrine includes flush/pour-flush to piped sewer system, septic tank, twin leach pit or single pit, ventilated improved pit latrine, pit latrine with slab, and composting latrine."
   },
   {
     "indicator_code": 5,
-    "name": "Improved Latrine and Hand Washing Facilities Within Household",
-    "description": "Improved Latrine and Hand Washing Facilities Within Household"
+    "name": "Percentage Distribution of Persons by Availability of Hand Washing Facility Within the Premises",
+    "description": "Percentage distribution of persons by availability of a hand washing facility within the premises."
   },
   {
     "indicator_code": 6,
-    "name": "Usage of Mobile Phone",
-    "description": "Usage of Mobile Phone"
+    "name": "Percentage of Persons Who Used Mobile Telephone with Active Sim Card at Least Once During Last Three Months Preceding the Date of the Survey",
+    "description": "Percentage of persons who used a mobile telephone with an active SIM card at least once during the last three months preceding the date of survey."
   },
   {
     "indicator_code": 7,
-    "name": "Access to Mass Media and Broadband",
-    "description": "Access to Mass Media and Broadband"
+    "name": "Percentage of Households Reported Access to Broadband Within the Premises and Mass Media (any of Internet, Newspaper, Magazine, Radio, Television Etc)",
+    "description": "Percentage of households that reported access to broadband within the premises and to mass media (any of internet, newspaper, magazine, radio, television, etc.)."
   },
   {
     "indicator_code": 8,
-    "name": "Availability of Basic Transport and Public Facility",
-    "description": "Availability of Basic Transport and Public Facility"
+    "name": "Percentage Distribution of Households by the Availabilty of Basic Transport and Public Facility",
+    "description": "Percentage distribution of households by availability of basic transport and public facilities."
   },
   {
     "indicator_code": 9,
-    "name": "Household Assets",
-    "description": "Household Assets"
+    "name": "Percentage of Households Which Have Purchased/ Constructed New House/flat for Residential Purpose After 31.03.2014, Purchased for the First Time and Owned that House/flat as on Date of Survey",
+    "description": "Percentage of households that purchased or constructed a new house/flat for residential purpose after 31.03.2014, purchased it for the first time, and owned that house/flat on the date of survey. This indicator is about new house/flat purchase or construction, not household assets in general."
   },
   {
     "indicator_code": 10,
-    "name": "Different Sources of Finance",
-    "description": "Different Sources of Finance"
+    "name": "Percentage Distribution of Different Sources of Finance From Which Maximum Amount was Financed by the Household for New House/flat",
+    "description": "Percentage distribution of the sources of finance from which the maximum amount was financed by the household for the new house/flat purchased or constructed after 31.03.2014."
   },
   {
     "indicator_code": 11,
-    "name": "Usual Place of Residence Different From Current Place",
-    "description": "Usual Place of Residence Different From Current Place"
+    "name": "Percentage of Persons* Whose Current Place of Residence is Different From the Last Usual Place of Residence",
+    "description": "Percentage of persons whose current place of residence is different from their last usual place of residence."
   },
   {
     "indicator_code": 12,
-    "name": "Main Reason for Leaving Last Usual Place of Residence",
-    "description": "Main Reason for Leaving Last Usual Place of Residence"
+    "name": "Percentage Distribution of Persons by Main Reason for Leaving Last Usual Place of Residence",
+    "description": "Percentage distribution of persons whose current place of residence is different from their last usual place of residence, by main reason for leaving the last usual place of residence."
   },
   {
     "indicator_code": 13,
-    "name": "Income Change Due to Migration",
-    "description": "Income Change Due to Migration"
+    "name": "Percentage Distribution of Persons Reporting as Earner in the Last Usual Place of Residence by Change in Income Due to Migration",
+    "description": "Percentage distribution of persons who were earners at the last usual place of residence, by change in income due to migration."
   },
   {
     "indicator_code": 14,
-    "name": "Main Reason for Migration",
-    "description": "Main Reason for Migration"
+    "name": "Percentage of Persons Willing to Move Out From the Present Place of Residence and Percentage Distribution of such Persons by Main Reason# for Leaving Present Place of Residence",
+    "description": "Percentage of persons willing to move out from the present place of residence, and percentage distribution of such persons by main reason for leaving the present place of residence."
   },
   {
     "indicator_code": 15,
-    "name": "Possession of Air Conditioner and Air Cooler",
-    "description": "Possession of Air Conditioner and Air Cooler"
+    "name": "Percentage of Households Reporting Possession of Air Conditioner and Air Cooler",
+    "description": "Percentage of households reporting possession of an air conditioner and an air cooler."
   }
 ]
