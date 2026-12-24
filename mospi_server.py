@@ -4,7 +4,8 @@ import json
 import re
 import time
 import yaml
-from typing import Dict, Any, Optional
+from typing import Annotated, Dict, Any, Optional
+from pydantic import Field
 from fastmcp import FastMCP
 from mospi.client import mospi
 from observability.telemetry import TelemetryMiddleware
@@ -236,6 +237,38 @@ def get_swagger_params(dataset: str) -> list:
     return [p["name"] for p in get_swagger_param_definitions(dataset)]
 
 
+# O-15: value lists for the tool schemas, read from VALID_DATASETS and the swagger YAMLs (not hard-coded),
+# so a new dataset or base year in a swagger shows up in the schema after a restart.
+def _swagger_enums(param: str) -> Dict[str, list]:
+    """{dataset: [enum values]} of a swagger param, for the datasets whose swagger lists them."""
+    out = {}
+    for ds in VALID_DATASETS:
+        try:
+            defs = get_swagger_param_definitions(ds)
+        except Exception as e:  # a broken swagger must not stop the server from starting
+            log(f"[schema] skipped {ds} swagger while building '{param}' list: {e}")
+            continue
+        for d in defs:
+            enum = (d.get("schema") or {}).get("enum")
+            if d.get("name") == param and enum:
+                out[ds] = [str(v) for v in enum]
+    return out
+
+
+def _enum_text(param: str) -> str:
+    """'CPI: 2024, 2012; IIP: 2022-23, ...' for a tool parameter description."""
+    return "; ".join(f"{ds}: {', '.join(v)}" for ds, v in _swagger_enums(param).items())
+
+
+def _enum_values(param: str) -> list:
+    """All enum values of a swagger param across datasets (for a single-dataset param like IIP frequency)."""
+    return sorted({v for vals in _swagger_enums(param).values() for v in vals})
+
+
+# Only the enum is set here: a Field description would replace each tool's own docstring text for dataset.
+DatasetArg = Annotated[str, Field(json_schema_extra={"enum": VALID_DATASETS})]
+
+
 def validate_filters(dataset: str, filters: Dict[str, Any]) -> Dict[str, Any]:
     """
     Validate filters against swagger spec for a dataset.
@@ -336,8 +369,62 @@ SPLIT_MULTI_VALUE_PARAMS = {
 # Filter names that differ from the API name (e.g. a spelling mistake in the DB/API):
 # dataset -> {name the user may send: name the API expects}. get_data renames them before validation.
 PARAM_ALIASES = {
-    "NSS77": {"land_possessed_hosehold_code": "land_possessed_household_code"},
+    "NSS77": {
+        "land_possessed_hosehold_code": "land_possessed_household_code",
+        "expenditure_receipt_code": "expenditure_recipt_code",
+        "expenses_receipt_code": "expenses_recipt_code",
+    },
+    "NSS73": {
+        "gva_per_worker_code": "normal_working_hours_in_a_day_code",
+        "normal_working_hours_code": "normal_working_hours_in_a_day_code",
+    },
 }
+
+# Text filters the API accepts only in the exact swagger spelling (other spellings give HTTP 500):
+# dataset -> filter names. get_data maps 'Annual' / 'annually' to the swagger value 'Annually'
+# before the call; the allowed values are read from the swagger enum, not from this code.
+SWAGGER_ENUM_NORMALIZE = {
+    "NAS": ["frequency_code"],
+}
+
+
+def _normalize_enum_filters(dataset: str, filters: Dict[str, str]):
+    """Rewrite text values of SWAGGER_ENUM_NORMALIZE filters to the swagger enum spelling, in place.
+
+    Numeric values (e.g. NAS frequency_code 1/2) are sent unchanged, as the API accepts them.
+    A text value matches an enum value if it is the same ignoring case, or the start of it
+    ('Annual' -> 'Annually'). Returns (note, error): note lists rewritten values, error is set
+    when a value matches no enum value (or more than one), so no call is sent upstream.
+    """
+    names = SWAGGER_ENUM_NORMALIZE.get(dataset)
+    if not names:
+        return None, None
+    enums = {d.get("name"): [str(v) for v in ((d.get("schema") or {}).get("enum") or [])]
+             for d in get_swagger_param_definitions(dataset)}
+    changed = {}
+    for name in names:
+        allowed = enums.get(name)
+        if not allowed or not filters.get(name):
+            continue
+        out = []
+        for token in (t.strip() for t in filters[name].split(",")):
+            if not token or token.isdigit() or token in allowed:
+                out.append(token)
+                continue
+            hits = [a for a in allowed if a.lower() == token.lower()] or \
+                   [a for a in allowed if a.lower().startswith(token.lower())]
+            if len(hits) != 1:
+                return None, {
+                    "error": f"Invalid value for {name}: {token!r}.",
+                    "valid_values": allowed,
+                    "suggestion": f"Pass {name} as one of {allowed} (exact spelling).",
+                }
+            changed[token] = hits[0]
+            out.append(hits[0])
+        filters[name] = ",".join(out)
+    note = ", ".join(f"'{a}' was sent as '{b}'" for a, b in changed.items())
+    return (note or None), None
+
 
 def _get_data_per_value(api_dataset: str, filters: Dict[str, str], param: str, values: list) -> Dict[str, Any]:
     """Call the API once per value of param and merge the rows (meta_data: totalRecords summed,
@@ -524,6 +611,39 @@ def _cpi_groups_under_division(base_year: str) -> Dict[str, dict]:
     return {str(d["group_code"]): d for d in _iter_dicts(_cpi_meta(base_year))
             if "group_code" in d and "division_code" in d
             and "class_code" not in d and "sub_class_code" not in d}
+
+def _rbi_dimension(meta, key: str) -> list:
+    """First list of values stored under `key` anywhere in an RBI metadata reply (e.g. 'year', 'month')."""
+    for d in _iter_dicts(meta):
+        if isinstance(d.get(key), list):
+            return [v for v in d[key] if isinstance(v, dict) and "id" in v]
+    return []
+
+
+def _rbi_latest_period(sub_indicator_code: str, filters: Dict[str, str]) -> Optional[str]:
+    """Latest period with RBI data for this indicator, e.g. 'June 2025' or '2024-25'.
+
+    Years and months come from the RBI metadata (cached), not from the code: the latest year is the
+    highest year id, and for monthly series each month of that year is tried from the last one back
+    until a row is found. So the answer follows the DB when new data is loaded.
+    """
+    code = str(sub_indicator_code).split(",")[0].strip()
+    if not code.isdigit():
+        return None
+    meta = _cached(("RBI", "filters", code), lambda: mospi.get_rbi_filters(sub_indicator_code=int(code)))
+    years = [str(y["id"]) for y in _rbi_dimension(meta, "year")]
+    if not years:
+        return None
+    latest = max(years)
+    # Keep the caller's other filters (currency, type, ...) so the period found matches the question
+    keep = {k: v for k, v in filters.items() if k not in ("year", "month", "quarter", "period", "page", "limit")}
+    months = sorted(_rbi_dimension(meta, "month"), key=lambda m: int(m["id"]), reverse=True)
+    for m in months:
+        res = mospi.get_data("RBI", dict(keep, year=latest, month=str(m["id"])))
+        if isinstance(res, dict) and isinstance(res.get("data"), list) and res["data"]:
+            return f"{m.get('label', m['id'])} {latest}"
+    return latest
+
 
 def _sppi_latest_period() -> Optional[tuple]:
     """(latest financial_year, its quarters) read from the SPPI data (cached), so new quarters need no code change."""
@@ -743,15 +863,15 @@ def _plfs_get_by_year_type(api_dataset: str, filters: Dict[str, str], runs: list
 
 @mcp.tool(name="get_indicators", title="Browse Dataset Indicators", annotations={"readOnlyHint": True, "destructiveHint": False, "openWorldHint": True})
 def get_indicators(
-    dataset: str,
+    dataset: DatasetArg,
     user_query: Optional[str] = None,
-    classification_year: Optional[str] = None,
-    base_year: Optional[str] = None,
-    frequency: Optional[str] = None,
+    classification_year: Annotated[Optional[str], Field(description="Ignored by get_indicators; pass it to get_metadata.")] = None,
+    base_year: Annotated[Optional[str], Field(description="Ignored by get_indicators; pass it to get_metadata.")] = None,
+    frequency: Annotated[Optional[str], Field(description="Ignored by get_indicators; pass it to get_metadata.")] = None,
     frequency_code: Optional[int] = None,
-    level: Optional[str] = None,
-    series: Optional[str] = None,
-    Format: Optional[str] = None
+    level: Annotated[Optional[str], Field(description="Ignored by get_indicators; pass it to get_metadata.")] = None,
+    series: Annotated[Optional[str], Field(description="Ignored by get_indicators; pass it to get_metadata.")] = None,
+    Format: Annotated[Optional[str], Field(description="Not used; the server always asks the API for JSON.")] = None
 ) -> dict:
     """
     Returns the full list of available indicators for a given dataset.
@@ -841,6 +961,12 @@ def get_indicators(
         result = mospi.get_asuse_indicators(frequency_code=frequency_code)
     else:
         result = indicator_methods[dataset]()
+    # RBI (O-21): some labels carry stray spaces in the DB (" Foreign Exchange Reserve Monthly"); trim them
+    if dataset == "RBI":
+        for d in _iter_dicts(result):
+            for key in ("label", "description"):
+                if isinstance(d.get(key), str):
+                    d[key] = " ".join(d[key].split())
     result = enrich_indicators(result, dataset)
 
     result["next_step"] = "get_metadata(dataset, indicator_code) to retrieve valid filter values."
@@ -859,13 +985,17 @@ def get_indicators(
 
 @mcp.tool(name="get_metadata", title="Get Filter Options & Parameters", annotations={"readOnlyHint": True, "destructiveHint": False, "openWorldHint": True})
 def get_metadata(
-    dataset: str,
+    dataset: DatasetArg,
     user_query: Optional[str] = None,
     indicator_code: Optional[int] = None,
-    base_year: Optional[str] = None,
+    base_year: Annotated[Optional[str], Field(
+        description="Required for CPI, IIP, NAS and WPI (ISP: optional). Not applicable for PLFS, ASI. "
+                    "Values by dataset: " + _enum_text("base_year"))] = None,
     level: Optional[str] = None,
-    frequency: Optional[str] = None,
-    classification_year: Optional[str] = None,
+    frequency: Annotated[Optional[str], Field(
+        description="Required for IIP.", json_schema_extra={"enum": _enum_values("frequency")})] = None,
+    classification_year: Annotated[Optional[str], Field(
+        description="Required for ASI.", json_schema_extra={"enum": _enum_values("classification_year")})] = None,
     frequency_code: Optional[int] = None,
     series: Optional[str] = None,
     use_of_energy_balance_code: Optional[int] = None,
@@ -874,8 +1004,9 @@ def get_metadata(
     survey_code: Optional[int] = None,
     module: Optional[str] = None,
     state_code: Optional[str] = None,
-    Format: Optional[str] = None,
-    type: Optional[str] = None
+    Format: Annotated[Optional[str], Field(description="Not used; the server always asks the API for JSON.")] = None,
+    type: Annotated[Optional[str], Field(
+        description="Not used by get_metadata; pass type inside get_data filters (IIP).")] = None
 ) -> dict:
     """
     Returns the valid filter values (states, years, quarters, etc.) for a
@@ -910,14 +1041,11 @@ def get_metadata(
                         PLFS: 1=Annual, 2=Quarterly bulletin, 3=Monthly.
                         ASUSE: 1=Annual, 2=Quarterly.
                         NAS: 1=Annual (default), 2=Quarterly - pass 2 to get the quarterly years and quarters.
-        base_year: Required for CPI ("2024"/"2012"/"2010"),
-                   IIP ("2022-23"/"2011-12"/"2004-05"/"1993-94"),
-                   NAS ("2022-23"/"2011-12"),
-                   WPI ("2022-23"/"2011-12"/"2004-05"/"1993-94").
-                   Not applicable for PLFS, ASI.
+        base_year: Required for CPI, IIP, NAS and WPI; values per dataset are read from the swaggers
+                   (see the parameter description).
         level: Required for CPI ("Group"/"Item").
-        frequency: Required for IIP ("Annually"/"Monthly").
-        classification_year: Required for ASI ("2008"/"2004"/"1998"/"1987").
+        frequency: Required for IIP (values from the IIP swagger).
+        classification_year: Required for ASI (values from the ASI swagger).
         series: For CPI and NAS only ("Current"/"Back").
         use_of_energy_balance_code: Deprecated ENERGY alias (1=Supply -> types_of_flow_of_energy_code 2,
                         2=Consumption -> 3). Prefer types_of_flow_of_energy_code.
@@ -1507,7 +1635,7 @@ def get_metadata(
 
 
 @mcp.tool(name="get_data", title="Fetch Statistical Data", annotations={"readOnlyHint": True, "destructiveHint": False, "openWorldHint": True})
-def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = None) -> dict:
+def get_data(dataset: DatasetArg, filters: Dict[str, Any], user_query: Optional[str] = None) -> dict:
     """
     Fetches statistical data from a MoSPI dataset.
 
@@ -1533,11 +1661,11 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
                  PLFS year: omit it for the latest year, pass year="all" for every year
                  (trends), or a specific year ("2024" and "PLFS 2024" both work).
                  NAS requires base_year ("2022-23" or "2011-12").
-        user_query: The user's original question, verbatim. Captured for the
-                    engagement report only; not returned.
                  MNRE: indicator_code (1-5) is mapped to type_of_renewable_energy_code.
                  SPPI: use sppi_code (1-10) to pick the service; financial_year (YYYY-YY) and quarter_code (1-4) are optional.
-                 Pass limit (e.g., "50") to retrieve 50 records. Change this parameter value to retrieve desired number of records.
+                 Pass limit (e.g., "50") to retrieve 50 records; use page for the next records.
+        user_query: The user's original question, verbatim. Captured for the
+                    engagement report only; not returned.
 
     Returns:
         dict with statistical records, or an error/validation message
@@ -1822,6 +1950,11 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
         if user_name in transformed_filters and api_name not in transformed_filters:
             transformed_filters[api_name] = transformed_filters.pop(user_name)
 
+    # N-02: text values the API takes only in the exact swagger spelling (NAS frequency_code)
+    enum_note, enum_error = _normalize_enum_filters(dataset, transformed_filters)
+    if enum_error:
+        return enum_error
+
     # Validate params against swagger spec
     state_note = resolve_all_india(dataset, transformed_filters)
     validation = validate_filters(dataset, transformed_filters)
@@ -1897,6 +2030,12 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
         if isp_type_note:
             result["type_code_note"] = isp_type_note
 
+    # RBI (O-21): trim stray spaces in row labels (" Foreign Exchange Reserve Monthly")
+    if dataset == "RBI" and isinstance(result, dict) and isinstance(result.get("data"), list):
+        for r in result["data"]:
+            if isinstance(r, dict) and isinstance(r.get("indicator"), str):
+                r["indicator"] = " ".join(r["indicator"].split())
+
     # WPI: the data has index values only; tell the model not to calculate inflation
     if dataset == "WPI" and isinstance(result, dict) and isinstance(result.get("data"), list) and result["data"]:
         result["note"] = (
@@ -1916,6 +2055,17 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
             "4) Optional filters narrowing results too much - try removing optional params."
         )
         result["suggestion"] = f"Call get_metadata(dataset='{dataset}') to verify valid filter values."
+        # RBI (O-21): an empty reply is often a period that is not loaded yet; say what the latest period is
+        if dataset == "RBI" and transformed_filters.get("sub_indicator_code"):
+            latest = _rbi_latest_period(transformed_filters["sub_indicator_code"], transformed_filters)
+            if latest:
+                result["latest_available_period"] = latest
+                result["troubleshooting"] = (
+                    f"No data found for RBI sub_indicator_code={transformed_filters['sub_indicator_code']} "
+                    f"with the given filters. The latest data available for this indicator is {latest}; "
+                    "later periods are not published in this dataset yet. If the requested period is before "
+                    f"{latest}, check the other filters with get_metadata(dataset='RBI')."
+                )
         if plfs_year_changes and transformed_filters.get("frequency_code") == "1":
             result["troubleshooting"] += (
                 " PLFS annual calendar-year data exists only for the 'PLFS YYYY' years listed by get_metadata. "
@@ -1939,6 +2089,8 @@ def get_data(dataset: str, filters: Dict[str, Any], user_query: Optional[str] = 
             )
     if state_note and isinstance(result, dict):
         result["state_code_note"] = state_note
+    if enum_note and isinstance(result, dict):
+        result["value_normalized_note"] = enum_note
     if isinstance(result, dict):
         if cpi_base_year_note:
             result["base_year_note"] = cpi_base_year_note
@@ -2041,7 +2193,7 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             },
             "RBI": {
                 "name": "RBI Statistics",
-                "description": "39 indicators on external sector: foreign trade (direction by country, commodity exports/imports in USD/INR), balance of payments (overall BoP, invisibles, key components-quarterly and annual), external debt, forex reserves: get_metadata shows the latest period (monthly data currently ends June 2025), NRI deposits, and exchange rates (130 currencies, SDR, monthly averages, highs/lows, forward premia). Comprehensive for trade and currency analysis.",
+                "description": "Indicators on external sector (get_indicators lists them): foreign trade (direction by country, commodity exports/imports in USD/INR), balance of payments (overall BoP, invisibles, key components-quarterly and annual), external debt, forex reserves (get_metadata lists the years; when a query returns no data, get_data gives latest_available_period), NRI deposits, and exchange rates (currencies as listed by get_metadata, SDR, monthly averages, highs/lows, forward premia). Comprehensive for trade and currency analysis.",
                 "use_for": "Foreign trade, exports, imports, balance of payments, forex reserves, exchange rates, external debt, NRI deposits"
             },
             "NSS77": {
@@ -2108,7 +2260,7 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
             "NSS73": {
                 "name": "NSS73 (73rd Round - Unincorporated Non-Agricultural Enterprises in India)",
                 "description": "6 indicators from the NSS 73rd Round (2015-16) survey covering Unincorporated Non-Agricultural Enterprises in India, with statistics broken down by state/UT, sector (rural/urban), broad activity category (Manufacturing, Trade, Other services, Non-captive electricity), enterprise type (Own Account Enterprises vs Establishment), and - depending on the indicator - further dimensions such as detailed activity category, ownership type, gender, employment type, worker category, or normal working hours per day.",
-                "use_for": "Querying enterprise counts, ownership patterns, workforce composition (gender, employment type, worker category), hired-worker emoluments, and Gross Value Added (GVA) per worker or per enterprise across India's informal non-agricultural sector. Note: each indicator supports only a specific subset of filters (e.g., activity_category_code applies to indicators 1 and 3-6, not 2; enterprises_by_ownership_code applies to indicator 2 only; gva_per_worker_code applies to indicators 5-6 only) - combining filters across indicators returns no data, since the underlying survey tables were never cross-tabulated together."
+                "use_for": "Querying enterprise counts, ownership patterns, workforce composition (gender, employment type, worker category), hired-worker emoluments, and Gross Value Added (GVA) per worker or per enterprise across India's informal non-agricultural sector. Note: each indicator supports only a specific subset of filters (e.g., activity_category_code applies to indicators 1 and 3-6, not 2; enterprises_by_ownership_code applies to indicator 2 only; normal_working_hours_in_a_day_code (normal working hours per day) applies to indicators 5-6 only) - combining filters across indicators returns no data, since the underlying survey tables were never cross-tabulated together."
             },
             "NSS74": {
                 "name": "NSS74 (74th Round - Services Sector Enterprises in India)",
