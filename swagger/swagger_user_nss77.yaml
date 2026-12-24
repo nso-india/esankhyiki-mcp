@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: National Sample Survey (NSS 77th Round)
-  version: 1.0.14
+  version: 1.0.15
   description: |
     NSS 77th Round - two modules on the same API base `/api/nss-77/`:
     - **land_livestock** (portal `nss77`): `getIndicatorList`, `getFilterByIndicatorId`, `getNss77Records`
@@ -258,7 +258,7 @@ paths:
           pattern: ^\d+(,\d+)*$
       - name: expenditure_recipt_code
         in: query
-        description: Enter the Expenditure Receipt code
+        description: Enter the Expenditure Receipt code (the API spells it 'recipt'; get_data also accepts expenditure_receipt_code)
         schema:
           type: string
           pattern: ^\d+(,\d+)*$
@@ -276,7 +276,7 @@ paths:
           pattern: ^\d+(,\d+)*$
       - name: expenses_recipt_code
         in: query
-        description: Enter the Expenses Receipt code
+        description: Enter the Expenses Receipt code (the API spells it 'recipt'; get_data also accepts expenses_receipt_code)
         schema:
           type: string
           pattern: ^\d+(,\d+)*$
