@@ -2089,6 +2089,23 @@ def get_data(dataset: DatasetArg, filters: Dict[str, Any], user_query: Optional[
             )
     if state_note and isinstance(result, dict):
         result["state_code_note"] = state_note
+    elif isinstance(result, dict) and isinstance(result.get("data"), list):
+        # A valid numeric filter can select another state in a different dataset.
+        # Report only labels observed on this page, without guessing a mapping.
+        param = next((key for key in _STATE_PARAMS if key in transformed_filters), None)
+        if param and result["data"]:
+            states = sorted({
+                row["state"].strip() for row in result["data"]
+                if isinstance(row, dict) and isinstance(row.get("state"), str)
+                and row["state"].strip()
+            })
+            note = f"{dataset} used {param}={transformed_filters[param]}."
+            if states:
+                note += " States on this page: " + ", ".join(states) + "."
+            result["state_code_note"] = (
+                note + " State codes are dataset-specific. Use get_metadata for each "
+                "dataset to look up the intended state by name."
+            )
     if enum_note and isinstance(result, dict):
         result["value_normalized_note"] = enum_note
     if isinstance(result, dict):
@@ -2301,7 +2318,8 @@ def list_datasets(user_query: Optional[str] = None) -> dict:
         "workflow": [
             "1. list_datasets() - identify the relevant dataset",
             "2. get_indicators(dataset) - list available indicators",
-            "3. get_metadata(dataset, indicator_code) - retrieve valid filter values",
+            "3. get_metadata(dataset, indicator_code) - retrieve valid filter values. "
+            "Look up state codes separately for each dataset by state name.",
             "4. get_data(dataset, filters) - fetch the data using filter values from step 3"
         ],
         "next_step": "get_indicators(dataset) to list available indicators for the chosen dataset."
