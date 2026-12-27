@@ -664,3 +664,31 @@ async def test_get_data_cpi_default_base_year_2024(mcp_target):
     )
     assert "base_year_note" in data
     assert all(row.get("base_year") == "2024" for row in data.get("data", []))
+
+async def test_state_codes_are_scoped_to_each_dataset(monkeypatch):
+    """The same valid code can select a different state in a second dataset."""
+    from mospi_server import mcp, mospi
+
+    states = {"NFHS": {"24": "Tamil Nadu"}, "UDISE": {"24": "Sikkim", "25": "Tamil Nadu"}}
+    calls = []
+
+    def fetch(dataset, params):
+        code = params["state_code"]
+        calls.append((dataset, code))
+        return {"data": [{"state": states[dataset][code]}]}
+
+    monkeypatch.setattr(mospi, "get_data", fetch)
+    async with Client(mcp) as client:
+        discovery = parse_tool_result(await client.call_tool("list_datasets", {}))
+        assert "state" in discovery["workflow"][2].lower()
+        for dataset, code in [("NFHS", "24"), ("UDISE", "24"), ("UDISE", "25")]:
+            response = await client.call_tool("get_data", {
+                "dataset": dataset, "filters": {"indicator_code": "1", "state_code": code},
+            })
+            result = parse_tool_result(response)
+            assert result["data"] == [{"state": states[dataset][code]}]
+            note = result["state_code_note"]
+            assert dataset in note and states[dataset][code] in note
+            assert "get_metadata" in note
+
+    assert calls == [("NFHS", "24"), ("UDISE", "24"), ("UDISE", "25")]
