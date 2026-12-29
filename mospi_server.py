@@ -378,6 +378,10 @@ PARAM_ALIASES = {
         "gva_per_worker_code": "normal_working_hours_in_a_day_code",
         "normal_working_hours_code": "normal_working_hours_in_a_day_code",
     },
+    "RBI": {
+        "month": "month_code",
+        "quarter": "quarter_code",
+    },
 }
 
 # Text filters the API accepts only in the exact swagger spelling (other spellings give HTTP 500):
@@ -612,6 +616,48 @@ def _cpi_groups_under_division(base_year: str) -> Dict[str, dict]:
             if "group_code" in d and "division_code" in d
             and "class_code" not in d and "sub_class_code" not in d}
 
+
+def _cpi_group_coicop(base_year: str) -> Dict[str, str]:
+    """{COICOP group code (e.g. '01.1'): metadata group_code (e.g. '1')} for a base year whose groups
+    sit under divisions. The metadata gives only the id and name of a group and the data rows give
+    only its code and name, so one data query (all groups, All India, latest year) links them by name.
+    Nothing is hard-coded; the result is cached."""
+    by_group = _cpi_groups_under_division(base_year)
+    if not by_group:
+        return {}
+
+    def fetch():
+        meta = _cpi_meta(base_year)
+        years = sorted({str(d["year"]) for d in _iter_dicts(meta) if str(d.get("year", "")).isdigit()})
+        all_india = _cpi_all_india_code(base_year)
+        combined = _codes_named(meta, "sector_code", {"combined"})
+        params = {"base_year": str(base_year), "series": "Current", "limit": "100",
+                  "group_code": ",".join(sorted(by_group, key=int))}
+        if years:
+            params["year"] = years[-1]
+        if all_india:
+            params["state_code"] = all_india
+        if combined:
+            params["sector_code"] = combined[0]
+        by_name = {" ".join(str(d.get("group_name", "")).split()).lower(): g for g, d in by_group.items()}
+        found, page = {}, 1
+        while True:
+            res = mospi.get_data("CPI_Group", dict(params, page=str(page)))
+            if not isinstance(res, dict) or not isinstance(res.get("data"), list):
+                return res if isinstance(res, dict) else {"error": "unexpected CPI response"}
+            for r in res["data"]:
+                if isinstance(r, dict) and r.get("group") and r.get("class") is None and r.get("code"):
+                    gid = by_name.get(" ".join(str(r["group"]).split()).lower())
+                    if gid:
+                        found[str(r["code"])] = gid
+            last = int((res.get("meta_data") or {}).get("totalPages") or 1)
+            if len(found) >= len(by_group) or page >= last:
+                return {"map": found}
+            page += 1
+
+    res = _cached(("CPI", "group_coicop", str(base_year)), fetch)
+    return res.get("map", {}) if isinstance(res, dict) else {}
+
 def _rbi_dimension(meta, key: str) -> list:
     """First list of values stored under `key` anywhere in an RBI metadata reply (e.g. 'year', 'month')."""
     for d in _iter_dicts(meta):
@@ -636,10 +682,11 @@ def _rbi_latest_period(sub_indicator_code: str, filters: Dict[str, str]) -> Opti
         return None
     latest = max(years)
     # Keep the caller's other filters (currency, type, ...) so the period found matches the question
-    keep = {k: v for k, v in filters.items() if k not in ("year", "month", "quarter", "period", "page", "limit")}
+    keep = {k: v for k, v in filters.items()
+            if k not in ("year", "month", "month_code", "quarter", "quarter_code", "period", "page", "limit")}
     months = sorted(_rbi_dimension(meta, "month"), key=lambda m: int(m["id"]), reverse=True)
     for m in months:
-        res = mospi.get_data("RBI", dict(keep, year=latest, month=str(m["id"])))
+        res = mospi.get_data("RBI", dict(keep, year=latest, month_code=str(m["id"])))
         if isinstance(res, dict) and isinstance(res.get("data"), list) and res["data"]:
             return f"{m.get('label', m['id'])} {latest}"
     return latest
@@ -970,6 +1017,18 @@ def get_indicators(
     result = enrich_indicators(result, dataset)
 
     result["next_step"] = "get_metadata(dataset, indicator_code) to retrieve valid filter values."
+    # N-09: these datasets have no indicator_code in get_metadata; name the parameters they do need
+    # (the values are in this reply or in the get_metadata parameter list, not in this code)
+    no_indicator_next = {
+        "ASI": "get_metadata(dataset='ASI', classification_year=...) with a value from classification_years above; "
+               "ASI get_metadata takes no indicator_code.",
+        "CPI": "get_metadata(dataset='CPI', base_year=..., level='Group' or 'Item') with a base year listed above.",
+        "IIP": "get_metadata(dataset='IIP', base_year=..., frequency=...) with a base year listed above.",
+        "WPI": "get_metadata(dataset='WPI', base_year=...) with a base year listed above.",
+        "ISP": "get_metadata(dataset='ISP', base_year=..., frequency_code=...).",
+    }
+    if dataset in no_indicator_next:
+        result["next_step"] = no_indicator_next[dataset] + " Then call get_data with the returned filter values."
     if dataset in ("PLFS", "ASUSE"):
         result["next_step"] = ("get_metadata(dataset, indicator_code, frequency_code) with the same "
                                "frequency_code to retrieve valid filter values.")
@@ -1033,10 +1092,12 @@ def get_metadata(
                         Not applicable for: CPI, IIP, ISP, ASI, WPI.
                         For RBI, this maps to sub_indicator_code internally.
         state_code: For NAS only - required when indicator_code is 23-31, 33, 34
-                    (state-level GSDP/NSDP/GSVA family). Values 01-37, where
-                    37 = All-India aggregate.For other datasets pass state_code="all_india"; the numeric code differs by dataset. Comma separated for multiple
-                    states. Not applicable when frequency_code=2 (Quarterly) -
-                    state-level indicators have Annual data only.
+                    (state-level GSDP/NSDP/GSVA family). These indicators have rows for
+                    states only: there is no All-India row (state_code=37 returns no data).
+                    For an All-India figure use the national indicators (1-22) without state_code.
+                    For other datasets pass state_code="all_india"; the numeric code differs by dataset.
+                    Comma separated for multiple states. Not applicable when frequency_code=2
+                    (Quarterly) - state-level indicators have Annual data only.
         frequency_code: Required for PLFS and ASUSE.
                         PLFS: 1=Annual, 2=Quarterly bulletin, 3=Monthly.
                         ASUSE: 1=Annual, 2=Quarterly.
@@ -1107,8 +1168,9 @@ def get_metadata(
                 notes.append(f"Food inflation (CFPI) is group_code={food[0]} in base_year {base_year}, "
                              "not the broader food-and-beverages total.")
             if _cpi_groups_under_division(base_year):
-                notes.append("In this base year groups sit under divisions and the data API has no group filter: "
-                             "get_data sends the group's division_code and names the group rows to read.")
+                notes.append("In this base year groups sit under divisions. In get_data pass group_code as listed above "
+                             "(e.g. 1) or as its COICOP code shown in the data rows (e.g. '01.1'). The group value is "
+                             "the row whose class is null; the other rows are its classes, sub-classes and items.")
             if notes:
                 result["parameter_notes"] = " ".join(notes)
             return _check_empty_metadata(result, dataset, base_year=base_year, level=level, series=series)
@@ -1165,7 +1227,8 @@ def get_metadata(
                 "Default base_year is '2022-23' (data from 2023 onwards). For years before 2023, use '2011-12' (2012 onwards), '2004-05' or '1993-94'. "
                 "Index values and item/group codes differ by base year, so state the base year in the answer. "
                 "get_data returns index values only, not an inflation rate. "
-                "Do not calculate inflation or say how to calculate it."
+                "The official WPI inflation rate is published by the Office of the Economic Adviser (OEA), DPIIT "
+                "(https://eaindustry.nic.in); refer the user there. Do not calculate inflation or say how to calculate it."
             )
             return _check_empty_metadata(result, dataset, base_year=base_year)
 
@@ -1190,9 +1253,9 @@ def get_metadata(
                          "frequency_code=1 (Annual: Agriculture Years 2017-18 to 2023-24 with year_type_code=1, calendar years 'PLFS 2022' to 'PLFS 2025' with year_type_code=2): 7 indicators 1=LFPR, 2=WPR, 3=UR, "
                          "4=Worker distribution, 6=Salaried wages, 7=Casual wages, "
                          "8=Self-employment earnings (code 5 is not available). Year format: YYYY-YY (e.g. 2023-24) for Agriculture Years (year_type_code=1); for calendar years pass YYYY or 'PLFS YYYY' - both work, the server converts to 'PLFS YYYY'. "
-                         "frequency_code=2 (Quarterly bulletin, calendar years from 2018): indicators 1-4 only. "
-                         "Quarterly 2018-2024 is Urban only (sector_code=2); Rural (1) and Rural+Urban (3) start in 2025. "
-                         "Year format: plain YYYY (e.g. 2024). quarter_code: 2=JUL-SEP, 3=OCT-DEC, 4=JAN-MAR, 5=APR-JUN "
+                         "frequency_code=2 (Quarterly bulletin, calendar years): indicators 1-4 only. The years differ by indicator, so use the years and quarters in data_coverage. "
+                         "Quarterly years before 2025, where an indicator has them, are Urban only (sector_code=2); Rural (1) and Rural+Urban (3) start in 2025. "
+                         "Year format: plain YYYY (e.g. 2026). quarter_code: 2=JUL-SEP, 3=OCT-DEC, 4=JAN-MAR, 5=APR-JUN "
                          "(annual: quarter_code 2-5 only for indicator_codes 6-8 in Agriculture Years; 1=all otherwise). "
                          "Available years and quarters are listed in data_coverage (read from the filter API); 2025 has no JAN-MAR quarter. "
                          "For a quarterly figure, use the quarterly data (frequency_code=2) when that quarter is available. "
@@ -1634,6 +1697,79 @@ def get_metadata(
         return {"error": str(e)}
 
 
+# O-14: when get_data finds no rows, tell a wrong filter value from a real data gap. The valid values are
+# read from get_metadata for the same dataset/indicator (cached), so nothing is hard-coded. A filter whose
+# values get_metadata does not list (e.g. PLFS monthly state_code) is reported as not checked.
+_FILTER_CHECK_SKIP = {"limit", "page", "Format", "format", "Indicator", "indicator_code", "frequency_code"}
+
+
+def _norm_code(value) -> str:
+    v = str(value).strip()
+    return str(int(v)) if v.isdigit() else v.lower()
+
+
+def _metadata_args(dataset: str, filters: Dict[str, str]) -> Optional[dict]:
+    """get_metadata arguments for the data filters, or None if they cannot be built safely."""
+    ds = "CPI" if dataset.startswith("CPI_") else dataset
+    indicator = (filters.get("indicator_code") or filters.get("sub_indicator_code")
+                 or filters.get("type_of_renewable_energy_code") or filters.get("sppi_code"))
+    if indicator and "," in str(indicator):
+        return None  # several indicators: their value lists differ, so do not check
+    args = {"dataset": ds}
+    if indicator and str(indicator).strip().isdigit():
+        args["indicator_code"] = int(indicator)
+    fc = str(filters.get("frequency_code", "")).strip()
+    if fc.isdigit():
+        args["frequency_code"] = int(fc)
+    elif fc:  # text value (NAS 'Annually'/'Quarterly'): its position in the swagger enum is the code
+        enum = next(((d.get("schema") or {}).get("enum") or [] for d in get_swagger_param_definitions(ds)
+                     if d.get("name") == "frequency_code"), [])
+        if fc in enum:
+            args["frequency_code"] = enum.index(fc) + 1
+    for key in ("base_year", "series", "frequency", "classification_year", "survey_code",
+                "types_of_flow_of_energy_code", "module"):
+        if filters.get(key):
+            args[key] = int(filters[key]) if key in ("survey_code", "types_of_flow_of_energy_code") \
+                and str(filters[key]).isdigit() else filters[key]
+    if ds == "CPI":
+        args["level"] = "Item" if dataset == "CPI_ITEM" else "Group"
+    return args
+
+
+def _check_filter_values(dataset: str, filters: Dict[str, str]) -> Optional[dict]:
+    """{'invalid': {param: [values]}, 'valid': {param: [values]}, 'checked': [...], 'not_checked': [...]},
+    or None if get_metadata gives nothing to check against."""
+    args = _metadata_args(dataset, filters)
+    if args is None:
+        return None
+    md_fn = getattr(get_metadata, "fn", get_metadata)
+    meta = _cached(("filter_check",) + tuple(sorted((k, str(v)) for k, v in args.items())),
+                   lambda: md_fn(**args))
+    if not isinstance(meta, dict) or meta.get("error"):
+        return None
+    listed: Dict[str, set] = {}
+    source = meta.get("filter_values", meta.get("data", meta))
+    for d in _iter_dicts(source):
+        for k, v in d.items():
+            if isinstance(v, (str, int)) and not isinstance(v, bool):
+                listed.setdefault(k, set()).add(_norm_code(v))
+    keys = [k for k in filters if k not in _FILTER_CHECK_SKIP and str(filters[k]).strip()]
+    checked = [k for k in keys if k in listed]
+    if not checked:
+        return None
+    invalid = {}
+    for k in checked:
+        bad = [t.strip() for t in str(filters[k]).split(",") if t.strip() and _norm_code(t) not in listed[k]]
+        if bad:
+            invalid[k] = bad
+    valid = {}
+    for k in invalid:
+        raw = {str(d[k]) for d in _iter_dicts(source) if isinstance(d.get(k), (str, int)) and not isinstance(d.get(k), bool)}
+        valid[k] = sorted(raw, key=lambda x: (0, int(x), "") if x.isdigit() else (1, 0, x))
+    return {"invalid": invalid, "valid": valid, "checked": checked,
+            "not_checked": [k for k in keys if k not in listed]}
+
+
 @mcp.tool(name="get_data", title="Fetch Statistical Data", annotations={"readOnlyHint": True, "destructiveHint": False, "openWorldHint": True})
 def get_data(dataset: DatasetArg, filters: Dict[str, Any], user_query: Optional[str] = None) -> dict:
     """
@@ -1741,26 +1877,28 @@ def get_data(dataset: DatasetArg, filters: Dict[str, Any], user_query: Optional[
             transformed_filters["base_year"] = latest
             cpi_base_year_note = f"base_year was not given, so the latest base_year '{latest}' was used."
 
-    # CPI: where groups sit under divisions (per metadata) the data API has no group filter,
-    # so send each group's parent division_code instead
+    # O-10 (CPI): where groups sit under divisions (per metadata) the data API filters by group_code,
+    # the metadata id (e.g. 1 = 'Food'); a COICOP code from the data rows (e.g. '01.1') is mapped to that id.
     cpi_group_note = None
     if dataset == "CPI_GROUP" and transformed_filters.get("group_code"):
-        by_group = _cpi_groups_under_division(transformed_filters.get("base_year", ""))
+        cpi_by = transformed_filters.get("base_year", "")
+        by_group = _cpi_groups_under_division(cpi_by)
         if by_group:
-            wanted = [g.strip() for g in transformed_filters.pop("group_code").split(",")]
-            unknown = [g for g in wanted if g not in by_group]
+            wanted = [g.strip() for g in transformed_filters["group_code"].split(",") if g.strip()]
+            coicop = _cpi_group_coicop(cpi_by) if any(g not in by_group for g in wanted) else {}
+            ids = [g if g in by_group else coicop.get(g) for g in wanted]
+            unknown = [g for g, i in zip(wanted, ids) if i is None]
             if unknown:
-                return {"error": f"group_code {','.join(unknown)} not found for CPI base_year "
-                                 f"{transformed_filters.get('base_year')}.",
-                        "suggestion": "Call get_metadata(dataset='CPI') for valid group codes."}
-            if "division_code" not in transformed_filters:
-                transformed_filters["division_code"] = ",".join(
-                    sorted({str(by_group[g]["division_code"]) for g in wanted}, key=int))
-            names = ", ".join(f"'{by_group[g].get('group_name', g)}'" for g in wanted)
-            cpi_group_note = (
-                f"This base year has no group filter, so division_code={transformed_filters['division_code']} was used. "
-                f"Read the rows whose group is {names} and class is null for the group value."
-            )
+                return {"error": f"group_code {','.join(unknown)} not found for CPI base_year {cpi_by}.",
+                        "suggestion": "Pass group_code as listed by get_metadata(dataset='CPI', base_year=..., level='Group') "
+                                      "(e.g. 1) or as the COICOP code of a group row (e.g. '01.1')."}
+            ids = list(dict.fromkeys(ids))
+            transformed_filters["group_code"] = ",".join(ids)
+            mapped = ", ".join(f"'{g}' -> {i}" for g, i in zip(wanted, [g if g in by_group else coicop.get(g) for g in wanted]) if g != i)
+            names = ", ".join(f"'{by_group[i].get('group_name', i)}'" for i in ids)
+            cpi_group_note = ((f"group_code {mapped} (COICOP code to the get_metadata id). " if mapped else "")
+                              + f"Rows are for group {names}. The group value is the row whose class is null; "
+                                "the other rows are its classes, sub-classes and items.")
 
     # NSS71 requires survey_code; auto-derive from indicator_code if not supplied
     if dataset == "NSS71" and "survey_code" not in transformed_filters:
@@ -1882,7 +2020,7 @@ def get_data(dataset: DatasetArg, filters: Dict[str, Any], user_query: Optional[
                 elif "Indicator" not in transformed_filters:
                     return {
                         "error": f"Unknown NSS78 indicator_code: {ic_int}",
-                        "suggestion": "Call get_indicators(dataset='NSS78') for valid codes (2-15).",
+                        "suggestion": "Call get_indicators(dataset='NSS78'); it lists only the indicator codes that have data.",
                     }
             except (ValueError, AttributeError):
                 pass
@@ -2036,12 +2174,29 @@ def get_data(dataset: DatasetArg, filters: Dict[str, Any], user_query: Optional[
             if isinstance(r, dict) and isinstance(r.get("indicator"), str):
                 r["indicator"] = " ".join(r["indicator"].split())
 
+    # N-01 (NAS): rows whose price values are all empty in the DB (current_price and constant_price NULL) are dropped
+    if dataset == "NAS" and isinstance(result, dict) and isinstance(result.get("data"), list):
+        empty = [r for r in result["data"] if isinstance(r, dict)
+                 and any(k.endswith("_price") for k in r)
+                 and all(r[k] in (None, "") for k in r if k.endswith("_price"))]
+        if empty:
+            result["data"] = [r for r in result["data"] if r not in empty]
+            meta = result.get("meta_data")
+            if isinstance(meta, dict) and isinstance(meta.get("totalRecords"), int):
+                meta["totalRecords"] -= len(empty)
+            years = sorted({str(r.get("year")) for r in empty})
+            result["empty_rows_note"] = (f"{len(empty)} row(s) with no value were removed (year {', '.join(years)}): "
+                                         "the source has no figure for them (for the latest year this usually means "
+                                         "not published yet). Do not report them as zero.")
+            if not result["data"]:
+                result["msg"] = "No Data Found"
+
     # WPI: the data has index values only; tell the model not to calculate inflation
     if dataset == "WPI" and isinstance(result, dict) and isinstance(result.get("data"), list) and result["data"]:
         result["note"] = (
-            "The API returns the WPI index value, not the inflation rate. The data is owned by another department "
-            "of the Government of India, which is authorized to calculate the inflation rate. Show this note as it is; "
-            "do not calculate inflation or say how to calculate it."
+            "The API returns the WPI index value, not the inflation rate. The official WPI inflation rate is published "
+            "by the Office of the Economic Adviser (OEA), DPIIT, at https://eaindustry.nic.in. Show this note as it is; "
+            "do not calculate inflation or say how to calculate it. For the inflation rate, refer the user to that source."
         )
     # If no data found, hint to retry with different filters
     if isinstance(result, dict) and result.get("msg") == "No Data Found":
@@ -2055,6 +2210,26 @@ def get_data(dataset: DatasetArg, filters: Dict[str, Any], user_query: Optional[
             "4) Optional filters narrowing results too much - try removing optional params."
         )
         result["suggestion"] = f"Call get_metadata(dataset='{dataset}') to verify valid filter values."
+        # O-14: check the filter values against get_metadata, so a wrong code is not reported as a data gap
+        check = _check_filter_values(dataset, transformed_filters)
+        if check and check["invalid"]:
+            bad = "; ".join(f"{k}={','.join(v)}" for k, v in check["invalid"].items())
+            out = {"error": f"Invalid filter value(s) for {dataset}: {bad}. These values are not in the "
+                            "get_metadata list for this dataset/indicator.",
+                   "statusCode": False,
+                   "invalid_values": check["invalid"],
+                   "valid_values": check["valid"],
+                   "suggestion": "Use only the values listed in valid_values (from get_metadata) and call get_data again."}
+            if check["not_checked"]:
+                out["not_checked"] = (f"{', '.join(check['not_checked'])} could not be checked: get_metadata "
+                                      "does not list their values.")
+            return out
+        if check:
+            result["filter_check"] = (
+                f"All checked filter values ({', '.join(check['checked'])}) are valid codes in get_metadata, "
+                "so this is not a wrong code: this combination has no data."
+                + (f" Not checked (get_metadata does not list their values): {', '.join(check['not_checked'])}."
+                   if check["not_checked"] else ""))
         # RBI (O-21): an empty reply is often a period that is not loaded yet; say what the latest period is
         if dataset == "RBI" and transformed_filters.get("sub_indicator_code"):
             latest = _rbi_latest_period(transformed_filters["sub_indicator_code"], transformed_filters)

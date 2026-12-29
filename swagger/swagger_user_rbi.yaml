@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: Reserve Bank Of India
-  version: 1.0.0
+  version: 1.0.1
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -29,17 +29,17 @@ paths:
           pattern: ^\d+(,\d+)*$
         description: Filter by year
       - in: query
-        name: month
+        name: month_code
         schema:
           type: string
           pattern: ^\d+(,\d+)*$
-        description: Filter by month
+        description: Filter by month code (1=January ... 12=December, as listed by get_metadata). get_data also accepts month.
       - in: query
-        name: quarter
+        name: quarter_code
         schema:
           type: string
           pattern: ^\d+(,\d+)*$
-        description: Filter by quarter
+        description: Filter by quarter code (as listed by get_metadata). get_data also accepts quarter.
       - in: query
         name: period
         schema:
