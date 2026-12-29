@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: API for Consumer Price Index(CPI)
-  version: 1.0.12
+  version: 1.0.13
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -198,10 +198,11 @@ paths:
       - name: group_code
         in: query
         description: Enter the Group code (comma separated for multiple values). base_year
-          2012 - food inflation (CFPI) is group_code=7 ('Consumer Food Price'). base_year 2024
-          the API has no group filter; the server sends the parent division_code instead.
-          Food inflation (CFPI) is the row with code '01.1' (group 'Food'), not the division
-          01 total
+          2012 - food inflation (CFPI) is group_code=7 ('Consumer Food Price'). base_year 2024 -
+          pass the group_code listed by get_metadata (e.g. 1 = 'Food') or its COICOP code from
+          the data rows (e.g. '01.1'); get_data sends the get_metadata id. The rows are the group
+          and its classes, sub-classes and items; the group value is the row whose class is null.
+          Food inflation (CFPI) is group_code=1 (code '01.1', group 'Food'), not the division 01 total
         schema:
           type: string
           pattern: ^\d+(,\d+)*$

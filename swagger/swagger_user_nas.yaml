@@ -2,7 +2,7 @@ openapi: 3.0.1
 info:
   title: National Accounts Statistics (NAS)
 
-  version: 1.0.14
+  version: 1.0.15
 servers:
 - url: https://api.mospi.gov.in/
 tags:
@@ -64,7 +64,11 @@ paths:
           type: string
       - name: state_code
         in: query 
-        description: Enter the State code (from 01 to 37. Comma separated for multiple values)
+        description: >
+          Enter the State code (comma separated for multiple values). Used only with the state-level
+          indicators (23-31, 33, 34), which have rows for states only; there is no All-India row
+          (state_code=37 returns no data). For an All-India figure use the national indicators 1-22
+          without state_code.
         schema:
           type: string
       - name: year
