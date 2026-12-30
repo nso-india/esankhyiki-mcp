@@ -165,6 +165,22 @@ def _plfs_hidden_error(indicator_code) -> Optional[dict]:
         }
     return None
 
+# NAS base years that are not offered to users (TEMP restricted, like EC). The rows stay in the DB,
+# but the server never lists them or serves metadata/data for them. Empty the set to offer them again.
+NAS_HIDDEN_BASE_YEARS = {"2011-12"}
+
+
+def _nas_hidden_base_year_error(base_year) -> Optional[dict]:
+    """Error dict if base_year is a hidden NAS base year, else None."""
+    if base_year is None or str(base_year).strip() not in NAS_HIDDEN_BASE_YEARS:
+        return None
+    return {
+        "error": f"NAS base_year='{str(base_year).strip()}' is not available.",
+        "suggestion": "Call get_indicators(dataset='NAS') for the base years that are available.",
+        "statusCode": False,
+    }
+
+
 # Datasets that require indicator_code in get_data
 DATASETS_REQUIRING_INDICATOR = [
     "PLFS", "NAS", "AISHE", "ASUSE", "GENDER", "NFHS", "ENVSTATS",
@@ -438,6 +454,11 @@ def _get_data_per_value(api_dataset: str, filters: Dict[str, str], param: str, v
     rows, total, pages, errors, first_error = [], 0, 1, {}, None
     for value in values:
         res = mospi.get_data(api_dataset, dict(filters, **{param: value}))
+        if not isinstance(res, dict) or ("error" in res and "msg" not in res):
+            # The upstream API sometimes fails one call of a burst (e.g. NAS 400) and serves the same
+            # call a moment later, so a failed value is tried once more before it is listed as an error
+            time.sleep(1)
+            res = mospi.get_data(api_dataset, dict(filters, **{param: value}))
         if not isinstance(res, dict) or ("error" in res and "msg" not in res):
             errors[value] = res.get("error") if isinstance(res, dict) else str(res)
             first_error = first_error or res
@@ -1015,6 +1036,15 @@ def get_indicators(
                 if isinstance(d.get(key), str):
                     d[key] = " ".join(d[key].split())
     result = enrich_indicators(result, dataset)
+    # NAS: hidden base years are not listed
+    if dataset == "NAS" and NAS_HIDDEN_BASE_YEARS and isinstance(result.get("data"), dict):
+        years = result["data"].get("base_year")
+        if isinstance(years, list):
+            result["data"]["base_year"] = [y for y in years if not (isinstance(y, dict)
+                                           and str(y.get("base_year", "")).strip() in NAS_HIDDEN_BASE_YEARS)]
+        result["base_year_note"] = (
+            "Only the base years listed in data.base_year are available. Ignore other base years "
+            "named in _note or in indicator descriptions; indicators available only in those base years return no data.")
 
     result["next_step"] = "get_metadata(dataset, indicator_code) to retrieve valid filter values."
     # N-09: these datasets have no indicator_code in get_metadata; name the parameters they do need
@@ -1293,6 +1323,9 @@ def get_metadata(
         elif dataset == "NAS":
             if indicator_code is None:
                 return {"error": "indicator_code is required for NAS"}
+            hidden = _nas_hidden_base_year_error(base_year)
+            if hidden:
+                return hidden
             result = mospi.get_nas_filters(series=series or "Current", frequency_code=frequency_code or 1, indicator_code=indicator_code, base_year=base_year or "2022-23", state_code=state_code)
             result["api_params"] = get_swagger_param_definitions("NAS")
             result["parameter_notes"] = (
@@ -2032,6 +2065,10 @@ def get_data(dataset: DatasetArg, filters: Dict[str, Any], user_query: Optional[
         transformed_filters.pop("indicator_code", None)
 
     # PLFS: accept plain "YYYY" or "PLFS YYYY" for any frequency and send the format the API stores
+    if dataset == "NAS":
+        hidden = _nas_hidden_base_year_error(transformed_filters.get("base_year"))
+        if hidden:
+            return hidden
     plfs_year_changes = {}
     plfs_year_candidates = []
     if dataset == "PLFS":
@@ -2190,6 +2227,30 @@ def get_data(dataset: DatasetArg, filters: Dict[str, Any], user_query: Optional[
                                          "not published yet). Do not report them as zero.")
             if not result["data"]:
                 result["msg"] = "No Data Found"
+
+    # N-05 (CPIALRL): the source stores 0.00 where it has no index for a series (e.g. index_al for Delhi,
+    # with inflation 0). An index is never 0, so that index and its inflation are shown as null, not zero.
+    if dataset == "CPIALRL" and isinstance(result, dict) and isinstance(result.get("data"), list):
+        empty = []
+        for r in result["data"]:
+            if not isinstance(r, dict):
+                continue
+            for key in [k for k in r if k.startswith("index_")]:
+                try:
+                    is_zero = r[key] is not None and float(r[key]) == 0
+                except (TypeError, ValueError):
+                    continue
+                if is_zero:
+                    series = key[len("index_"):]
+                    r[key] = None
+                    if f"inflation_{series}" in r:
+                        r[f"inflation_{series}"] = None
+                    empty.append(f"{r.get('state', '?')} ({series.upper()})")
+        if empty:
+            places = ", ".join(sorted(set(empty)))
+            result["empty_values_note"] = (
+                f"The source has no index for {places}: it is stored as 0.00, which is not a real index value. "
+                "These index and inflation values are shown as null. Do not report them as zero or as 0% inflation.")
 
     # WPI: the data has index values only; tell the model not to calculate inflation
     if dataset == "WPI" and isinstance(result, dict) and isinstance(result.get("data"), list) and result["data"]:

@@ -97,8 +97,8 @@ DATASETS = [
     ),
     pytest.param(
         "NAS",
-        {"indicator_code": 1, "base_year": "2011-12"},
-        {"indicator_code": "1", "base_year": "2011-12", "series": "Current", "frequency_code": "1", "limit": "1"},
+        {"indicator_code": 1, "base_year": "2022-23"},
+        {"indicator_code": "1", "base_year": "2022-23", "series": "Current", "frequency_code": "1", "limit": "1"},
         id="NAS",
     ),
     pytest.param(
