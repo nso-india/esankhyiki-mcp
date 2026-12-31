@@ -5,6 +5,8 @@ Handles all API calls to the MoSPI data portal
 
 import json
 import ssl
+import sys
+import time
 from unittest import result
 import requests
 import yaml, os
@@ -17,6 +19,11 @@ from urllib3.util.retry import Retry
 
 
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+# The MoSPI API sometimes answers a valid GET with 400 and serves the same call a moment later
+# (seen on 30-31 Dec for CPI, NAS and NSS78). Such a 400 is tried again up to RETRY_400_ATTEMPTS
+# times, waiting RETRY_400_DELAY_SECONDS x attempt number (1 s, then 2 s) before each try.
+RETRY_400_ATTEMPTS = 2
+RETRY_400_DELAY_SECONDS = 1
 
 _PKG_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _ENERGY_DIMENSIONS_PATH = os.path.join(_PKG_ROOT, "definitions", "energy_dimensions.json")
@@ -42,6 +49,17 @@ class LegacyRenegotiationAdapter(HTTPAdapter):
             block=block,
             **pool_kwargs,
         )
+
+    def send(self, request, **kwargs):
+        response = super().send(request, **kwargs)
+        attempt = 0
+        while response.status_code == 400 and request.method == "GET" and attempt < RETRY_400_ATTEMPTS:
+            attempt += 1
+            print(f"[mospi] 400 from {request.url} - retry {attempt}/{RETRY_400_ATTEMPTS}", file=sys.stderr)
+            response.close()
+            time.sleep(RETRY_400_DELAY_SECONDS * attempt)
+            response = super().send(request, **kwargs)
+        return response
 
 
 class MoSPI:
@@ -1195,7 +1213,7 @@ class MoSPI:
         """Fetch list of NSS78 indicators from MoSPI API.
 
         Returns indicators from NSS 78th Round (Living Conditions - drinking water,
-        sanitation, digital connectivity, migration, new house purchase/construction).
+        sanitation, digital connectivity, migration, household assets).
         """
         try:
             response = self.session.get(
@@ -1403,7 +1421,7 @@ class MoSPI:
         Map NSS76 indicator_code to survey_code.
 
         survey_code=1 -> Disability statistics (indicators 1-13)
-        survey_code=2 -> Housing, drinking water, sanitation (indicators 14-16, 18-26)
+        survey_code=2 -> Housing, drinking water, sanitation (indicators 14-26)
         """
         if 1 <= indicator_code <= 13:
             return 1
@@ -1441,7 +1459,7 @@ class MoSPI:
             result["count"] = len(result["data"])
             result["_note"] = (
                 "survey_code=1 (Disability): indicators 1-13. "
-                "survey_code=2 (Housing & drinking water): indicators 14-16, 18-26. "
+                "survey_code=2 (Housing & drinking water): indicators 14-26. "
                 "Pass survey_code in get_metadata/get_data or rely on auto-derivation from indicator_code."
             )
             return result
@@ -1462,7 +1480,7 @@ class MoSPI:
                 return {
                     "error": (
                         f"Invalid indicator_code {indicator_code}. "
-                        "Valid ranges: 1-13 (Disability), 14-16, 18-26 (Housing & water)."
+                        "Valid ranges: 1-13 (Disability), 14-26 (Housing & water)."
                     ),
                     "statusCode": False,
                 }
@@ -1558,7 +1576,7 @@ class MoSPI:
         Map NSS80 indicator_code to survey_code.
 
         survey_code=1 -> Telecom (CMST) indicators 1-20
-        survey_code=2 -> Education (CMSE) indicators 23-25, 28-42
+        survey_code=2 -> Education (CMSE) indicators 23-42
         """
         if 1 <= indicator_code <= 20:
             return 1
@@ -1608,7 +1626,7 @@ class MoSPI:
         """Fetch available NSS80 filters for given indicator.
 
         Args:
-            indicator_code: Indicator code (1-42). 1-20 = Telecom (CMST) module, 23-25, 28-42 = Education (CMSE) module.
+            indicator_code: Indicator code (1-42). 1-20 = Telecom (CMST) module, 23-42 = Education (CMSE) module.
             survey_code: Survey module (1=CMST Telecom, 2=CMSE Education).
                          Auto-derived from indicator_code if not supplied.
         """
@@ -1618,7 +1636,7 @@ class MoSPI:
                 return {
                     "error": (
                         f"Invalid indicator_code {indicator_code}. "
-                        "Valid ranges: 1-20 Telecom (CMST), 23-25, 28-42 Education (CMSE)."
+                        "Valid ranges: 1-20 Telecom (CMST), 23-42 Education (CMSE)."
                     ),
                     "statusCode": False,
                 }
