@@ -67,8 +67,8 @@ DATASETS = [
     ),
     pytest.param(
         "CPI",
-        {"base_year": "2012", "level": "Group"},
-        {"base_year": "2012", "series": "Current", "limit": "1"},
+        {"base_year": "2024", "level": "Group"},
+        {"base_year": "2024", "series": "Current", "limit": "10"},
         id="CPI",
     ),
     pytest.param(
@@ -97,8 +97,8 @@ DATASETS = [
     ),
     pytest.param(
         "NAS",
-        {"indicator_code": 1, "base_year": "2011-12"},
-        {"indicator_code": "1", "base_year": "2011-12", "series": "Current", "frequency_code": "1", "limit": "1"},
+        {"indicator_code": 1, "base_year": "2022-23"},
+        {"indicator_code": "1", "base_year": "2022-23", "series": "Current", "frequency_code": "1", "limit": "1"},
         id="NAS",
     ),
     pytest.param(
@@ -614,9 +614,16 @@ async def test_envstats_indicator_not_on_portal_is_hidden(mcp_target):
 
 async def test_get_data_nas_comma_separated_indicator_code(mcp_target):
     """get_data (O-04): NAS comma-separated indicator_code returns rows for each code instead of HTTP 500."""
-    data = await call(mcp_target, "get_data", {"dataset": "NAS", "filters": {
+    args = {"dataset": "NAS", "filters": {
         "base_year": "2022-23", "series": "Current", "frequency_code": "Quarterly",
-        "year": "2026-27", "indicator_code": "21,22"}})
+        "year": "2025-26", "indicator_code": "21,22"}}
+    # The upstream API sometimes fails one of the per-code calls (HTTP 400, then works a moment later);
+    # the server then lists that code in indicator_code_errors. Try the call again before failing.
+    for attempt in range(3):
+        data = await call(mcp_target, "get_data", args)
+        if "indicator_code_errors" not in data:
+            break
+        await asyncio.sleep(THROTTLE * (attempt + 2))
     assert "error" not in data, data
     assert len({r.get("indicator") for r in data.get("data", [])}) == 2, data
 
