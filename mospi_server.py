@@ -455,11 +455,6 @@ def _get_data_per_value(api_dataset: str, filters: Dict[str, str], param: str, v
     for value in values:
         res = mospi.get_data(api_dataset, dict(filters, **{param: value}))
         if not isinstance(res, dict) or ("error" in res and "msg" not in res):
-            # The upstream API sometimes fails one call of a burst (e.g. NAS 400) and serves the same
-            # call a moment later, so a failed value is tried once more before it is listed as an error
-            time.sleep(1)
-            res = mospi.get_data(api_dataset, dict(filters, **{param: value}))
-        if not isinstance(res, dict) or ("error" in res and "msg" not in res):
             errors[value] = res.get("error") if isinstance(res, dict) else str(res)
             first_error = first_error or res
             continue
