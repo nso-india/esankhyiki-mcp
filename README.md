@@ -245,6 +245,19 @@ Add to your Antigravity MCP settings:
 }
 ```
 
+#### Agent Foundation (a13n)
+
+MoSPI is included as a built-in remote MCP preset (no auth required) in [Agent Foundation (a13n)](https://a13n.dev/integrations/#mospi), or import this Harness UI MCP server definition:
+
+```yaml
+schema_version: "2"
+kind: mcp_server
+id: mcp-mospi
+name: MoSPI
+transport:
+  url: https://mcp.mospi.gov.in/
+```
+
 #### Verify Connection
 
 ```bash
